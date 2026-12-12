@@ -1,7 +1,7 @@
 {
   "name": "claudify",
-  "version": "0.11.1",
-  "description": "One quiet row above the Claude Code prompt: whether GitHub, graphify and Ponytail are on, your usage limits, the project's folder and a sound for long turns. A knowledge graph follows your work by itself.",
+  "version": "0.12.0",
+  "description": "One quiet row above the Claude Code prompt: whether GitHub, graphify and Ponytail are on, your usage limits, and a mascot that rings when a long turn ends. A knowledge graph follows your work by itself.",
   "author": {
     "name": "Tomas Girao"
   },

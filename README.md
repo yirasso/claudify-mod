@@ -11,7 +11,7 @@ See what is set up, how much of your usage is left and what this session cost, w
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)](#requirements)
 
-<img src="docs/band.png" alt="The Claudify band: GitHub, graphify and Ponytail dots on the left; the 5-hour and weekly limit meters, the session's share of the week, and the folder and sound buttons on the right" width="900">
+<img src="docs/band.png" alt="The Claudify band: GitHub, graphify and Ponytail dots on the left; the 5-hour and weekly limit meters, the session's share of the week, and the mascot that holds the sound's bell on the right" width="900">
 
 </div>
 
@@ -26,8 +26,7 @@ You ask Claude to start the app, commit or pull; you do not need buttons for tha
 | **GitHub · graphify · Ponytail** | A green dot when it is on, a hollow one when it is not. GitHub's is yellow while there are files to commit, commits to push or commits to pull (GitHub is asked every 5 minutes). graphify's is yellow when the graph is out of date, or when the project's `CLAUDE.md` does not tell Claude to read it (`graphify claude install` adds that). |
 | **5h · Week** | How much of each usage limit is used. From 70% the meter turns amber (red from 90%) and says how long until it resets. |
 | **Session +N%** | How much of the week this session used. |
-| **Folder** | Opens the project's folder, in front. |
-| **Bell** | Turns on or off a short chime when a turn over a minute ends. |
+| **The mascot** | Turns on or off a short chime when a turn over a minute ends. It rings a bell while the sound is on and sleeps while it is off. |
 
 ## The knowledge graph follows your work
 
@@ -79,7 +78,7 @@ Load your working copy with `claude --plugin-dir <path to the clone>`.
 | `hooks/register.tsx` | The plugin: hooks, state and the band |
 | `types/index.d.ts` | The plugin's state contract |
 | `scripts/graph_docs.py` | Merges the docs Claude read into the graphify graph, with no model |
-| `scripts/open_folder.ps1` | Opens the project folder in Explorer, in front (Windows) |
+| `hooks/mascot.ts` | The mascot's two drawings |
 | `sounds/done.wav` | The chime |
 | `tests/` | Tests for the band and the graph |
 

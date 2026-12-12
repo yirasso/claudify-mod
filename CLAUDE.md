@@ -1,8 +1,8 @@
 # Claudify plugin
 
-A Claude Code plugin (a "mod": function hooks, no MCP server) with one part: the **band above the prompt**, one row. On the left a dot for GitHub, graphify and Ponytail (green ● on, dim ○ off, yellow ● for work to commit, push or pull, or a graph out of date or without its rule); on the right the 5-hour and weekly limit meters (from 70% with the time until they reset), how much of the week this session used, and two icon buttons: the folder and the long-turn sound.
+A Claude Code plugin (a "mod": function hooks, no MCP server) with one part: the **band above the prompt**, one row. On the left a dot for GitHub, graphify and Ponytail (green ● on, dim ○ off, yellow ● for work to commit, push or pull, or a graph out of date or without its rule); on the right the 5-hour and weekly limit meters (from 70% with the time until they reset), how much of the week this session used, and one button, the long-turn sound: the Flows mod's pixel crab, ringing a bell while it is on and asleep while it is off.
 
-**Nothing else goes in the band.** On 2026-12-12 (0.10.0) Tomás had every action button taken out (Start, Build, Install deps, Pull, Save Changes, Setup Project, Update Graph, VS Code), with the branch, the Types dot and the health line: people ask the AI for those now. The reason for a yellow dot, shown under the pointer in 0.11.0, went the same day at his request: no text on hover.
+**Nothing else goes in the band.** On 2026-12-12 (0.10.0) Tomás had every action button taken out (Start, Build, Install deps, Pull, Save Changes, Setup Project, Update Graph, VS Code), with the branch, the Types dot and the health line: people ask the AI for those now. The reason for a yellow dot, shown under the pointer in 0.11.0, went the same day at his request: no text on hover. So did the folder button (0.12.0).
 
 The pane with the session's skills, MCP servers, connectors and plugins moved on 2026-10-09 to its own plugin, `setup-info`, in `C:\Dev\Claude Setup Info`.
 
@@ -26,12 +26,12 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 - `hooks/hooks.json`: `{ "modules": ["./register.tsx"] }`.
 - `hooks/register.tsx`: every hook.
   - **Events handled:** `session.start`, `turn.complete`, `ui.render` (`AbovePrompt`), `session.measure` (the limit meters), `session.end`, `command.run` (`/claudify off`, `/claudify`).
-  - **The band:** `bar`. On the desktop the meters and icons are `Svg` (`meterSvg`, `FOLDER`, `BELL`, `BELL_OFF`); elsewhere, and through the hook's `.catch` on a Claude Code that refuses a drawing inside a Button, they are text.
+  - **The band:** `bar`. On the desktop the meters and the mascot are `Svg` (`meterSvg`, `mascot.ts`); elsewhere, and through the hook's `.catch` on a Claude Code that refuses a drawing inside a Button, they are text.
   - **The checks:** `readProject` (every 10 s, via `$.clock.every`, and after each turn); `fetchRemote` (every 5 min) so GitHub's dot knows what there is to pull.
   - **The graph, with no button:** `followTurn` (after a main-thread turn that changed code: the code graph, no model) and `followCommits` (a new HEAD: for a commit made here, by the reflog, graphify's post-commit hook, installed by `installGraphHook`, rebuilds the code, and the band waits at most a minute for graph.json before sending that commit's docs to Sonnet; for a pull, rebase or checkout, which run no hook, the band updates the code itself). Both run `updateGraph`, one at a time (`graphBusy`); a failure is a toast (`graphFailed`).
   - **Docs** (`.md`, `.mdx`, `.txt`, `.rst`) go to Sonnet 5.5 (medium effort) through `$.model.complete` (`addDocs`): their text in batches, with the graphify skill's own extraction spec (`~/.claude/skills/graphify/references/extraction-spec.md`). `scripts/graph_docs.py`, run with graphify's Python, merges the chunks into the graph in code. Docs left for later keep their date in `graphify-out/.claudify_docs_since`.
 - `types/index.d.ts`: the state contract (`PluginState`). The atoms are `project`, `limits`, `weekStart` (the weekly reading the session started from: «Session +N%» is the week minus it; a weekly reset or `/clear` starts it over), `notify` and `off`.
-- `scripts/open_folder.ps1`: opens the project folder in Explorer, in front.
+- `hooks/mascot.ts`: the mascot's two drawings (`AWAKE`, `ASLEEP`), on the grid of Flows' `hooks/draw.ts`.
 - `docs/band.png`: a drawing of the band made from its own SVGs, not a screenshot.
 - `tests/`: `band`, `graph`.
 
@@ -52,7 +52,6 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 - **The graphify check** uses `$.session.cwd()` plus `graphify-out/graph.json`. `fs.list('.')` failed.
 - **A plugin can't spawn an Agent under auto mode**: the classifier refuses it ("the request that produced this action did not ask for one"). Call the model with `$.model.complete` instead.
 - **The graph is out of date only for files changed after it** (`touchedSince`, by mtime): a commit after the graph that records files it already read changes nothing.
-- **Windows opened from the engine stay behind Claude** (the foreground lock): every way of opening Explorer worked, but the windows piled up out of sight. `scripts/open_folder.ps1` reuses the folder's window or opens one, then lifts it with SetWindowPos (topmost, then not) and gives it the focus through AttachThreadInput; the Alt-key trick alone did not work.
 - **`$.fs.write`/`read` with a relative path** resolve against the process, not the session folder: build paths from `$.session.cwd()`.
 - **`graphify update .`** (code only) re-reads `README.md` as code and drops its semantic nodes; the next docs pass brings them back.
 - **`graphify hook install`** adds post-commit/post-checkout hooks (code only, background rebuild) and a merge driver line in `.gitattributes`; `keepGraphAttributesLocal` moves that line to `.git/info/attributes`.

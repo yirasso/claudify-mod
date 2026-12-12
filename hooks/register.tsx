@@ -1,11 +1,12 @@
 // The Claudify band above the prompt: whether GitHub, graphify and Ponytail are on, the 5-hour and weekly limits,
-// how much of the week this session used, and two buttons: the project's folder and the sound for long turns.
+// how much of the week this session used, and a mascot that turns the sound for long turns on and off.
 // Behind it, with no button, the knowledge graph follows the work.
 
 import { atom, read, update } from 'claude-code'
 import type { Elements, EngineInterface, Register } from 'claude-code'
 
 import type { ProjectChecks, UsageLimit } from '../types'
+import { ASLEEP, AWAKE } from './mascot'
 
 const project = atom({ plugin: 'claudify', key: 'project' } as const, { graphify: null, graphStale: false, graphRule: false, github: null, changed: 0, ahead: 0, behind: 0, ponytail: null, git: true })
 const limits = atom({ plugin: 'claudify', key: 'limits' } as const, [])
@@ -227,7 +228,7 @@ async function followTurn($: EngineInterface): Promise<void> {
   }
 }
 
-// ——— The checks, the limits and the two buttons ———
+// ——— The checks, the limits and the sound ———
 
 /** The session folder's checks: the graphify graph, the GitHub repository of the `origin` remote, and Ponytail. */
 async function readProject($: EngineInterface): Promise<void> {
@@ -296,17 +297,6 @@ async function toggleNotify($: EngineInterface): Promise<void> {
   await $.store.set('notify', on).catch(() => undefined)
 }
 
-/** Opens the session folder in the file manager. */
-async function openFolder($: EngineInterface): Promise<void> {
-  const cwd = await $.session.cwd()
-  // A window opened from the engine stays behind the others (Windows' foreground lock): scripts/open_folder.ps1
-  // reuses the folder's window or opens one, and lifts it to the front.
-  if ((await $.env.get('OS')) === 'Windows_NT') {
-    await sh($, ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', `${$.plugin.root}/scripts/open_folder.ps1`.replace(/\//g, '\\'), '-Path', cwd.replace(/\//g, '\\')])
-  }
-  else if ((await sh($, ['open', cwd])).exitCode !== 0) await sh($, ['xdg-open', cwd])
-}
-
 /** Whether Claudify is off for this project (`/claudify off`; `/claudify` turns it on), kept in the store by folder. */
 async function offKey($: EngineInterface): Promise<string> {
   return `off:${(await $.session.cwd().catch(() => '')).replace(/\\/g, '/').toLowerCase()}`
@@ -346,20 +336,13 @@ function meterSvg(used: number, tone: keyof typeof FILL): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="5" viewBox="0 0 64 5"><rect width="64" height="5" rx="2.5" fill="${INK}" fill-opacity=".28"/><rect width="${width.toFixed(1)}" height="5" rx="2.5" fill="${FILL[tone]}"/></svg>`
 }
 
-/** A line icon, 16 by 16. */
-const icon = (body: string): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`
-const FOLDER = icon('<path d="M2 11.6V4.4C2 3.6 2.6 3 3.4 3h2.5c.4 0 .8.2 1 .5l.9 1.2h4.8c.8 0 1.4.6 1.4 1.4v5.5c0 .8-.6 1.4-1.4 1.4H3.4c-.8 0-1.4-.6-1.4-1.4z"/>')
-const BELL_SHAPE = '<path d="M8 2.2c-2.2 0-3.8 1.7-3.8 3.9 0 2.9-1.2 3.9-1.2 4.9h10c0-1-1.2-2-1.2-4.9 0-2.2-1.6-3.9-3.8-3.9z"/><path d="M6.7 13.2c.3.5.8.8 1.3.8s1-.3 1.3-.8"/>'
-const BELL = icon(BELL_SHAPE)
-const BELL_OFF = icon(`<g opacity=".55">${BELL_SHAPE}</g><path d="M2.6 2.2l10.8 11.6"/>`)
-
 type Ui = ReturnType<EngineInterface['ui']['resolve']>
 type Desktop = Elements['desktop']
 
 /**
  * The band, one row: a dot for each check, a meter for each limit and the session's share of the week; at the end,
- * the folder and the sound. `Svg` is the desktop's; without it the meters and the buttons are text.
+ * the sound: the mascot rings a bell while it is on and sleeps while it is off. `Svg` is the desktop's; without it the
+ * meters and the button are text.
  */
 function bar($: EngineInterface, ui: Ui, Svg: Desktop['Svg'] | null, proj: ProjectChecks, usage: UsageLimit[], base: UsageLimit | null, notifyOn: boolean) {
   const { Box, Button, Text } = ui
@@ -418,14 +401,9 @@ function bar($: EngineInterface, ui: Ui, Svg: Desktop['Svg'] | null, proj: Proje
             <Text tabular>{`+${Number(session.toFixed(1))}%`}</Text>
           </Box>
         )}
-        <Box flexDirection="row" alignItems="center" gap={1}>
-          <Button key="project:folder" label="Open folder" onPress={() => openFolder($)}>
-            {Svg ? <Svg source={FOLDER} alt="Open folder" width={16} height={16} /> : null}
-          </Button>
-          <Button key="notify:toggle" label={sound} onPress={() => toggleNotify($)}>
-            {Svg ? <Svg source={notifyOn ? BELL : BELL_OFF} alt={sound} width={16} height={16} /> : null}
-          </Button>
-        </Box>
+        <Button key="notify:toggle" plain label={sound} onPress={() => toggleNotify($)}>
+          {Svg ? <Svg source={notifyOn ? AWAKE : ASLEEP} alt={sound} width={40} height={32} /> : null}
+        </Button>
       </Box>
     </Box>
   )

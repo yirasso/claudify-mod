@@ -7,7 +7,7 @@ async function settle(): Promise<void> {
 }
 
 for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
-  test(`the band: the checks, the limits, the session, the folder and the sound, and nothing else (${surface})`, async ($, on) => {
+  test(`the band: the checks, the limits, the session and the sound, and nothing else (${surface})`, async ($, on) => {
     const soon = new Date(Date.now() + 40 * 60_000 - 1000).toISOString()
     on('fs.read', async () => ({ value: JSON.stringify({ scripts: { dev: 'vite', build: 'vite build' } }) }))
     on('fs.list', async () => ({ value: [] }) as never)
@@ -25,14 +25,14 @@ for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
 
     await $.session.start({ cwd: 'C:/Dev/Nau', surface, isInteractive: true } as never)
     const ui = await $.ui.mount({ plugin: 'claudify', surface, component: 'AbovePrompt', props: { hasSurvey: false, isWorking: false } as never })
-    expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toEqual(['project:folder', 'notify:toggle'])
+    expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toEqual(['notify:toggle'])
     const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
     const line = texts.join(' ')
     expect(line).toContain('● GitHub ○ graphify ● Ponytail')
     // From 70% a limit says how long until it resets.
     expect(line).toContain(surface === 'desktop' ? '5h 92% resets in 40m Week 40% Session +0%' : '5h ███████░ 92% resets in 40m Week ███░░░░░ 40% Session +0%')
-    // On the desktop the two limits and the two buttons' icons are drawn.
-    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).length).toBe(4)
+    // On the desktop the two limits and the mascot are drawn.
+    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).length).toBe(3)
   })
 }
 
@@ -99,7 +99,7 @@ test('the band: the week this session used, started over by a weekly reset and b
   expect(await shown()).toContain('Session +0%')
 })
 
-test('the bell turns the done sound for long turns on and off, and the folder button opens the folder', async ($, on) => {
+test('the mascot turns the done sound for long turns on and off, and sleeps while it is off', async ($, on) => {
   const ran: string[] = []
   on('fs.read', async () => ({ deny: 'ENOENT' }) as never)
   on('env.get', async (_$: unknown, e: { name: string }) => ({ value: e.name === 'OS' ? 'Windows_NT' : undefined }) as never)
@@ -125,15 +125,15 @@ test('the bell turns the done sound for long turns on and off, and the folder bu
   expect(chimes()).toBe(0)
   await turn(90_000)
   expect(chimes()).toBe(1)
+  const drawn = async () => ((await ui.findAll({ type: 'Svg' })).at(-1) as { props?: { source?: string } } | undefined)?.props?.source
+  const awake = await drawn()
   await ui.press({ key: 'notify:toggle' })
+  expect(await drawn()).not.toBe(awake)
   expect(stored.notify).toBe(false)
   expect(await ui.find({ key: 'notify:toggle' })).toMatchObject({ props: { label: 'Sound off' } })
   await turn(90_000)
   expect(chimes()).toBe(1)
 
-  await ui.press({ key: 'project:folder' })
-  // The folder opens through scripts/open_folder.ps1, which lifts the window above Claude.
-  expect(ran.some(c => c.includes('open_folder.ps1 -Path C:\\Dev\\Nau'))).toBe(true)
 })
 
 test('/claudify off hides the band and stops the automatic work; /claudify brings it back', async ($, on) => {
