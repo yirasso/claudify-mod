@@ -6,7 +6,7 @@ A Claude Code plugin (a "mod": function hooks, no MCP server) with one part: the
 
 The pane with the session's skills, MCP servers, connectors and plugins moved on 2026-10-09 to its own plugin, `setup-info`, in `C:\Dev\Claude Setup Info`.
 
-The owner is Tomás. He talks in European Portuguese (never Brazilian); the plugin's UI and code are in English. Repo: https://github.com/yirasso/claudify-mod (branch `main`), **public since 2026-10-09** under the MIT license: others install it with `/plugin marketplace add yirasso/claudify-mod` and `/plugin install claudify@claudify-mod`. Keep secrets and personal data out of commits; the README (with `docs/band.png`) is the public face.
+The owner is Tomás. He talks in European Portuguese (never Brazilian); the plugin's UI and code are in English. Repo: https://github.com/yirasso/claudify-mod (branch `main`), **public since 2026-10-09** under the MIT license: others install it with `/plugin marketplace add yirasso/claudify-mod` and `/plugin install claudify@claudify-mod`. Keep secrets and personal data out of commits; the README (with the pictures in `docs/`) is the public face.
 
 ## Install and reload
 
@@ -33,7 +33,7 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 - `types/index.d.ts`: the state contract (`PluginState`). The atoms are `project`, `limits`, `weekStart` (the weekly reading the session started from: «Session +N%» is the week minus it; a weekly reset or `/clear` starts it over), `notify` and `off`.
 - `hooks/mascot.ts`: the mascot's two drawings (`AWAKE`, `ASLEEP`), a finer cousin of the crab in Flows' `hooks/draw.ts`: 40 by 36 cells at one pixel each, at rest and (`hover`) 12% bigger. Tomás found the first one, on Flows' 30 by 28 grid, too plain (0.12.1): he wants it cute, with detail; and the bell big and centred, over its head (0.13.0).
 - `hooks/press.tsx`: the `Client` over the mascot that takes the click (`ui.message`), on the desktop. A `Button` there always gets the app's highlight under the pointer, and Tomás wants the mascot to grow instead.
-- `docs/band.png`: a drawing of the band made from its own SVGs, not a screenshot.
+- `docs/`: the README's pictures, drawn from the band's own SVGs, not screenshots: the band (`band-*`) and the band with warnings (`band-look-*`), each for GitHub's dark and light themes, and the mascot (`mascot-on.svg`, `mascot-off.svg`, animated). Redraw them when the band or the mascot changes.
 - `tests/`: `band`, `graph`.
 
 ## Behaviour

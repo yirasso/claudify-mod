@@ -11,7 +11,10 @@ See what is set up, how much of your usage is left and what this session cost, w
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)](#requirements)
 
-<img src="docs/band.png" alt="The Claudify band: GitHub, graphify and Ponytail dots on the left; the 5-hour and weekly limit meters, the session's share of the week, and the mascot that holds the sound's bell on the right" width="900">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/band-dark.png">
+  <img src="docs/band-light.png" alt="The Claudify band: GitHub, graphify and Ponytail dots on the left; the 5-hour and weekly limit meters, the share of the week this session used, and the mascot holding a bell on the right" width="900">
+</picture>
 
 </div>
 
@@ -21,12 +24,37 @@ You ask Claude to start the app, commit or pull; you do not need buttons for tha
 
 ## What's in the band
 
-| | What it shows or does |
+**The dots** say what is set up: green is on, hollow is off, yellow needs a look.
+
+| | Yellow when |
 | --- | --- |
-| **GitHub · graphify · Ponytail** | A green dot when it is on, a hollow one when it is not. GitHub's is yellow while there are files to commit, commits to push or commits to pull (GitHub is asked every 5 minutes). graphify's is yellow when the graph is out of date, or when the project's `CLAUDE.md` does not tell Claude to read it (`graphify claude install` adds that). |
-| **5h · Week** | How much of each usage limit is used. From 70% the meter turns amber (red from 90%) and says how long until it resets. |
-| **Session +N%** | How much of the week this session used. |
-| **The mascot** | Turns on or off a short chime when a turn over a minute ends. It holds a bell over its head while the sound is on and sleeps while it is off, and grows a little under the pointer. |
+| **GitHub** | There are files to commit, commits to push or commits to pull (GitHub is asked every 5 minutes). |
+| **graphify** | The graph is out of date, or the project's `CLAUDE.md` does not tell Claude to read it (`graphify claude install` adds that). |
+| **Ponytail** | Never: it is on or off. |
+
+**The meters** show how much of your 5-hour and weekly limits is used. From 70% a meter turns amber, from 90% red, and it says how long until it resets. **Session** is how much of the week this session used.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/band-look-dark.png">
+  <img src="docs/band-look-light.png" alt="The band when something needs a look: GitHub and graphify are yellow, the 5-hour limit is red at 92% and the weekly one amber at 74%, each with the time until it resets, and the mascot is asleep" width="900">
+</picture>
+
+### The mascot
+
+It chimes when a turn over a minute ends, so you can look away. Click it to turn the sound on or off.
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/mascot-on.svg" alt="The mascot awake, holding a golden bell over its head" width="160"></td>
+    <td align="center"><img src="docs/mascot-off.svg" alt="The mascot asleep in a blue nightcap" width="160"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Sound on</b></td>
+    <td align="center"><b>Sound off</b></td>
+  </tr>
+</table>
+
+<sub>The pictures on this page are drawn from the band's own artwork, with example numbers.</sub>
 
 ## The knowledge graph follows your work
 
@@ -56,7 +84,7 @@ To turn Claudify off in one project, type `/claudify off`; `/claudify` brings it
 | The GitHub dot | [git](https://git-scm.com) |
 | The knowledge graph | [graphify](https://github.com/Graphify-Labs/graphify) (`uv tool install graphifyy`) and its Claude Code skill |
 
-Claude Code versions that cannot draw inside a button show the band in text. Claudify is tested most on **Windows** in Claude Desktop; macOS and Linux are supported but less exercised.
+The band is drawn in Claude Desktop; in the terminal and elsewhere it is text. Claudify is tested most on **Windows** in Claude Desktop; macOS and Linux are supported but less exercised.
 
 ## Models and privacy
 
