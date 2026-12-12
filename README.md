@@ -23,7 +23,7 @@ You ask Claude to start the app, commit or pull; you do not need buttons for tha
 
 | | What it shows or does |
 | --- | --- |
-| **GitHub · graphify · Ponytail** | A green dot when it is on, a hollow one when it is not. GitHub's is yellow while there are files to commit, commits to push or commits to pull (GitHub is asked every 5 minutes). graphify's is yellow when the graph is out of date, or when the project's `CLAUDE.md` does not tell Claude to read it (`graphify claude install` adds that). Point at a dot to see why. |
+| **GitHub · graphify · Ponytail** | A green dot when it is on, a hollow one when it is not. GitHub's is yellow while there are files to commit, commits to push or commits to pull (GitHub is asked every 5 minutes). graphify's is yellow when the graph is out of date, or when the project's `CLAUDE.md` does not tell Claude to read it (`graphify claude install` adds that). |
 | **5h · Week** | How much of each usage limit is used. From 70% the meter turns amber (red from 90%) and says how long until it resets. |
 | **Session +N%** | How much of the week this session used. |
 | **Folder** | Opens the project's folder, in front. |

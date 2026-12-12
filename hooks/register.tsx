@@ -363,18 +363,12 @@ type Desktop = Elements['desktop']
  */
 function bar($: EngineInterface, ui: Ui, Svg: Desktop['Svg'] | null, proj: ProjectChecks, usage: UsageLimit[], base: UsageLimit | null, notifyOn: boolean) {
   const { Box, Button, Text } = ui
-  const count = (n: number, one: string, many: string) => (n > 0 ? [`${n} ${n === 1 ? one : many}`] : [])
-  const unsynced = [...count(proj.changed, 'file to commit', 'files to commit'), ...count(proj.ahead, 'commit to push', 'commits to push'), ...count(proj.behind, 'to pull', 'to pull')]
-  // Green when on, hollow and dim when not, yellow when something needs a look; `why` shows under the pointer.
+  // Green when on, hollow and dim when not. Yellow: GitHub with work to commit, push or pull; graphify with a graph
+  // out of date, or one CLAUDE.md does not tell Claude to read.
   const checks = [
-    { label: 'GitHub', on: !!proj.github, stale: unsynced.length > 0, why: proj.github ? unsynced.join(', ') : 'no repo' },
-    {
-      label: 'graphify',
-      on: proj.graphify !== null,
-      stale: proj.graphify !== null && (proj.graphStale || !proj.graphRule),
-      why: proj.graphify === null ? 'no graph' : !proj.graphRule ? 'not in CLAUDE.md' : proj.graphStale ? 'out of date' : '',
-    },
-    { label: 'Ponytail', on: !!proj.ponytail, stale: false, why: '' },
+    { label: 'GitHub', on: !!proj.github, stale: proj.changed > 0 || proj.ahead > 0 || proj.behind > 0 },
+    { label: 'graphify', on: proj.graphify !== null, stale: proj.graphify !== null && (proj.graphStale || !proj.graphRule) },
+    { label: 'Ponytail', on: !!proj.ponytail, stale: false },
   ]
   const now = Date.now()
   // A window past its reset reads empty until the next response.
@@ -400,11 +394,6 @@ function bar($: EngineInterface, ui: Ui, Svg: Desktop['Svg'] | null, proj: Proje
               {c.on ? '●' : '○'}
             </Text>
             <Text dimColor={!c.on}>{c.label}</Text>
-            {c.why && (
-              <Box display="none" hover={{ display: 'flex' }}>
-                <Text dimColor>{c.why}</Text>
-              </Box>
-            )}
           </Box>
         ))}
       </Box>

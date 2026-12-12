@@ -1,8 +1,8 @@
 # Claudify plugin
 
-A Claude Code plugin (a "mod": function hooks, no MCP server) with one part: the **band above the prompt**, one row. On the left a dot for GitHub, graphify and Ponytail (green ● on, dim ○ off, yellow ● for work to commit, push or pull, or a graph out of date or without its rule; the reason shows beside the label under the pointer); on the right the 5-hour and weekly limit meters (from 70% with the time until they reset), how much of the week this session used, and two icon buttons: the folder and the long-turn sound.
+A Claude Code plugin (a "mod": function hooks, no MCP server) with one part: the **band above the prompt**, one row. On the left a dot for GitHub, graphify and Ponytail (green ● on, dim ○ off, yellow ● for work to commit, push or pull, or a graph out of date or without its rule); on the right the 5-hour and weekly limit meters (from 70% with the time until they reset), how much of the week this session used, and two icon buttons: the folder and the long-turn sound.
 
-**Nothing else goes in the band.** On 2026-12-12 (0.10.0) Tomás had every action button taken out (Start, Build, Install deps, Pull, Save Changes, Setup Project, Update Graph, VS Code), with the branch, the Types dot and the health line: people ask the AI for those now.
+**Nothing else goes in the band.** On 2026-12-12 (0.10.0) Tomás had every action button taken out (Start, Build, Install deps, Pull, Save Changes, Setup Project, Update Graph, VS Code), with the branch, the Types dot and the health line: people ask the AI for those now. The reason for a yellow dot, shown under the pointer in 0.11.0, went the same day at his request: no text on hover.
 
 The pane with the session's skills, MCP servers, connectors and plugins moved on 2026-10-09 to its own plugin, `setup-info`, in `C:\Dev\Claude Setup Info`.
 

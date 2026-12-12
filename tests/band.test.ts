@@ -28,7 +28,7 @@ for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
     expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toEqual(['project:folder', 'notify:toggle'])
     const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
     const line = texts.join(' ')
-    expect(line).toContain('● GitHub ○ graphify no graph ● Ponytail')
+    expect(line).toContain('● GitHub ○ graphify ● Ponytail')
     // From 70% a limit says how long until it resets.
     expect(line).toContain(surface === 'desktop' ? '5h 92% resets in 40m Week 40% Session +0%' : '5h ███████░ 92% resets in 40m Week ███░░░░░ 40% Session +0%')
     // On the desktop the two limits and the two buttons' icons are drawn.
@@ -36,12 +36,12 @@ for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
   })
 }
 
-for (const [label, files, ahead, behind, color, why] of [
-  ['in step', 0, 0, 0, 'success', ''],
-  ['with work to send', 2, 1, 0, 'warning', '2 files to commit, 1 commit to push'],
-  ['with commits to pull', 0, 0, 3, 'warning', '3 to pull'],
+for (const [label, files, ahead, behind, color] of [
+  ['in step', 0, 0, 0, 'success'],
+  ['with work to send', 2, 1, 0, 'warning'],
+  ['with commits to pull', 0, 0, 3, 'warning'],
 ] as const) {
-  test(`GitHub's dot ${label}: ${color}, and why under the pointer`, async ($, on) => {
+  test(`GitHub's dot ${label}: ${color}`, async ($, on) => {
     on('fs.read', async () => ({ deny: 'ENOENT' }) as never)
     on('fs.list', async () => ({ value: [] }) as never)
     on('settings.read', async () => ({ value: {} }) as never)
@@ -63,9 +63,8 @@ for (const [label, files, ahead, behind, color, why] of [
 
     await $.session.start({ cwd: 'C:/Dev/Nau', surface: 'desktop', isInteractive: true } as never)
     const ui = await $.ui.mount({ plugin: 'claudify', surface: 'desktop', component: 'AbovePrompt', props: { hasSurvey: false, isWorking: false } as never })
-    const texts = await ui.findAll({ type: 'Text' })
-    expect((texts[0] as { props?: { color?: string } }).props?.color).toBe(color)
-    expect(texts.map(t => t.text).join(' ')).toContain(why ? `● GitHub ${why} ○` : '● GitHub ○')
+    const [dot] = await ui.findAll({ type: 'Text' })
+    expect((dot as { props?: { color?: string } }).props?.color).toBe(color)
     await settle()
     expect(ran).toContain('git fetch --quiet')
   })

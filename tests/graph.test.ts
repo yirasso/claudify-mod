@@ -28,8 +28,6 @@ for (const [label, stale, rule, dot] of [
     expect(since).toBe('--since=@1700000000')
     const lit = (await ui.findAll({ type: 'Text' })).find(t => t.text === '●') as { props?: { color?: string } } | undefined
     expect(lit?.props?.color).toBe(dot)
-    const line = (await ui.findAll({ type: 'Text' })).map(t => t.text).join(' ')
-    expect(line).toContain(dot === 'success' ? 'graphify ○' : stale ? 'graphify out of date ○' : 'graphify not in CLAUDE.md ○')
   })
 }
 
