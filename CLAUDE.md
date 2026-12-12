@@ -19,7 +19,7 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 - **Every change ships.** After each change (the three checks below passing): bump `version`, commit, push to `main`, `claude plugin update claudify@claudify-mod` and `/reload-plugins`, so Tomás sees it in Claude straight away. No separate HTML mock-up: the UI is designed directly in `hooks/register.tsx`.
 - **Before finishing a change**, all three must pass:
   - `claude plugin validate .`
-  - `claude plugin test .` (18 tests, 3 files)
+  - `claude plugin test .` (26 tests, 3 files)
   - the typecheck: `npx -y -p typescript tsc -p tsconfig.json` (TypeScript is not installed in the repo, so plain `npx tsc` fails), against the API types in `.claude-plugin/types/`. That folder is generated and git-ignored; the plugin-authoring skill regenerates it.
 - **For the API, load the `plugin-authoring` skill** before touching the hooks: it has the full contract.
 
@@ -31,7 +31,7 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
   - **The band:** `bar`. On the desktop the meters and the bell are `Svg` (`meterSvg`, `bell.ts`); elsewhere, and through the hook's `.catch` on a Claude Code that refuses the drawn band, they are text.
   - **The checks:** `readProject` (every 10 s, via `$.clock.every`, and after each turn); `fetchRemote` (every 30 s) so GitHub's dot knows what there is to pull.
   - **The graph, with no button:** `followTurn` (after a main-thread turn that changed code: the code graph, no model) and `followCommits` (a new HEAD: for a commit made here, by the reflog, graphify's post-commit hook, installed by `installGraphHook`, rebuilds the code, and the band waits at most a minute for graph.json before sending that commit's docs to Sonnet; for a pull, rebase or checkout, which run no hook, the band updates the code itself). Both run `updateGraph`, one at a time (`graphBusy`); a failure is a toast (`graphFailed`).
-  - **Docs** (`.md`, `.mdx`, `.txt`, `.rst`) go to Sonnet 5.5 (medium effort) through `$.model.complete` (`addDocs`): their text in batches, with the graphify skill's own extraction spec (`~/.claude/skills/graphify/references/extraction-spec.md`). `scripts/graph_docs.py`, run with graphify's Python, merges the chunks into the graph in code. Docs left for later keep their date in `graphify-out/.claudify_docs_since`.
+  - **Docs** (`.md`, `.mdx`, `.txt`, `.rst`) go to Sonnet 5.5 (medium effort) through `$.model.complete` (`addDocs`): their text in batches, with the graphify skill's own extraction spec (`~/.claude/skills/graphify/references/extraction-spec.md`). `scripts/graph_docs.py`, run with graphify's Python, merges the chunks into the graph in code. Docs left for later keep their date in `graphify-out/.claudify_docs_since`, written before the wait for the hook and before Sonnet is asked, so a restart or a failure loses none. `followCommits` takes them up at its first look after a start and with any commit, never on the 10-second clock alone: a failing Sonnet is asked once per commit.
 - `types/index.d.ts`: the state contract (`PluginState`). The atoms are `project`, `limits`, `weekStart` (the weekly reading the session started from: «Session +N%» is the week minus it; a weekly reset or `/clear` starts it over), `notify`, `best` (the game's record, kept in `$.store`) and `off`.
 - `hooks/bell.ts`: the bell's two drawings (`ON`, `OFF`), 32 by 32 cells at one pixel each, at rest and (`hover`) 18% bigger. Until 0.14.0 the mascot held it.
 - `hooks/game.tsx`: the game, a `Client`. `step` and `click` are its rules, pure and tested; the sprites are letters turned into `Box` rectangles. Only the idle mascot can be clicked while nothing runs, so the chat under the strip stays usable.
@@ -64,6 +64,10 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 - **A `Client` in an absolute Box** needs a `height` in cells: a percentage leaves its click area one line tall.
 
 - **To draw outside the band's box**, only `BesidePrompt` works: a cell of width 0 holding an absolute Box with `anchor="above"`. There the app allows `Box`, `Text` and `Client` alone (no `Svg`, no `hover`) and **never gives it the keys**, so the game jumps by click, not by the space bar. No prop gives the prompt's width: it is `floatColumns` less `maxColumns` on each side.
+
+- **graphify's post-commit hook skips a commit of docs alone**: never wait for graph.json after one.
+- **graphify's `to_html` raises over 5000 nodes** unless it gets a `node_limit`, which draws the communities instead.
+- **`graphify hook install` rewrites `.gitattributes` with LF.** With `core.autocrlf` git then lists the file as changed though its content is the same, so `installGraphHook` reads it first and puts it back byte for byte.
 
 **Test kit**
 - A `Client` starts with no width: call `ui.resize` first, and pass `in: '<key>'` to `find`/`findAll` to look inside it.

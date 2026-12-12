@@ -45,6 +45,12 @@ async function touchedSince($: EngineInterface, cwd: string, since: number, file
 
 /** Where docs left out of the graph start (a time in ms; empty when none wait), so the dot stays yellow for them. */
 const DOCS_SINCE = 'graphify-out/.claudify_docs_since'
+async function docsWaitSince($: EngineInterface, cwd: string): Promise<number | null> {
+  return Number((await $.fs.read(`${cwd}/${DOCS_SINCE}`).catch(() => '')).trim()) || null
+}
+async function setDocsWait($: EngineInterface, cwd: string, since: number | null): Promise<void> {
+  await $.fs.write(`${cwd}/${DOCS_SINCE}`, since === null ? '' : String(since)).catch(() => undefined)
+}
 
 /**
  * Updates the graph: `graphify update` reads the code with no model (`code: false` when graphify's own commit hook
@@ -55,8 +61,7 @@ async function updateGraph($: EngineInterface, opts: { docs?: boolean; code?: bo
   const cwd = await $.session.cwd()
   const { graphify } = await read($, project)
   if (graphify === null) return
-  const waiting = Number((await $.fs.read(`${cwd}/${DOCS_SINCE}`).catch(() => '')).trim()) || null
-  const since = Math.min(waiting ?? Infinity, opts.since ?? graphify)
+  const since = Math.min((await docsWaitSince($, cwd)) ?? Infinity, opts.since ?? graphify)
   if (opts.code !== false) {
     const built = await sh($, ['graphify', 'update', '.'], 600_000)
     if (built.exitCode !== 0) return void graphFailed($, `graphify update failed: ${lastLine(built.stderr)}`)
@@ -64,9 +69,12 @@ async function updateGraph($: EngineInterface, opts: { docs?: boolean; code?: bo
   const listed = await sh($, ['git', 'log', `--since=@${Math.floor(since / 1000)}`, '--name-only', '--format='])
   const listedDocs = [...new Set(listed.stdout.split('\n').map(f => f.trim()))].filter(f => DOC_FILE.test(f) && !f.startsWith('graphify-out/'))
   const docs = await touchedSince($, cwd, since, listedDocs)
-  const wait = opts.docs === false
-  if (docs.length && !wait && !(await addDocs($, docs))) return
-  await $.fs.write(`${cwd}/${DOCS_SINCE}`, docs.length && wait ? String(since) : '').catch(() => undefined)
+  // On record before they are read: a failure, or a restart halfway, leaves them waiting.
+  await setDocsWait($, cwd, docs.length ? since : null)
+  if (docs.length && opts.docs !== false) {
+    if (!(await addDocs($, docs))) return void (await readProject($))
+    await setDocsWait($, cwd, null)
+  }
   await readProject($)
 }
 
@@ -87,6 +95,8 @@ async function addDocs($: EngineInterface, docs: string[]): Promise<boolean> {
     const text = await $.fs.read(`${cwd}/${doc}`).catch(() => null)
     if (text !== null) texts.push({ path: `${cwd}/${doc}`, text: text.slice(0, DOC_CHARS) })
   }
+  // Every one of them was deleted: nothing to read.
+  if (!texts.length) return true
   const batches: (typeof texts)[] = []
   for (const t of texts) {
     const last = batches[batches.length - 1]
@@ -117,7 +127,7 @@ async function addDocs($: EngineInterface, docs: string[]): Promise<boolean> {
     await $.fs.write(`${cwd}/graphify-out/.graphify_chunk_${String(i + 1).padStart(2, '0')}.json`, JSON.stringify(parsed))
   }
 
-  const merged = await sh($, [await graphifyPython($, cwd), `${$.plugin.root}/scripts/graph_docs.py`, cwd, specPath], 600_000)
+  const merged = await sh($, [await graphifyPython($, cwd), `${$.plugin.root}/scripts/graph_docs.py`, cwd, specPath, String(batches.length)], 600_000)
   if (merged.exitCode !== 0) return graphFailed($, `Merging the docs failed: ${lastLine(merged.stderr || merged.stdout)}`)
   return true
 }
@@ -142,16 +152,21 @@ const lastLine = (text: string): string => (text.trim().split('\n').pop() ?? '')
 /** graphify's own git hooks: after each commit or checkout they rebuild the code graph (no model) in the background. */
 async function installGraphHook($: EngineInterface): Promise<void> {
   if (!(await read($, project)).git) return
-  if (!/post-commit: installed/.test((await sh($, ['graphify', 'hook', 'status'])).stdout)) await sh($, ['graphify', 'hook', 'install'])
-  await keepGraphAttributesLocal($)
+  if (!/post-commit: installed/.test((await sh($, ['graphify', 'hook', 'status'])).stdout)) {
+    const original = await $.fs.read(`${await $.session.cwd()}/.gitattributes`).catch(() => null)
+    await sh($, ['graphify', 'hook', 'install'])
+    await keepGraphAttributesLocal($, original)
+  } else await keepGraphAttributesLocal($, null)
 }
 
 /**
  * The hook's merge driver line goes in .gitattributes, which would go to GitHub; it moves to .git/info/attributes
  * (this clone only), and a .gitattributes left with nothing else is removed (from git too, if it was committed).
+ * `original` is the file before graphify's install, which rewrites it whole with LF: it goes back byte for byte, or git
+ * would call it changed for its line ends alone.
  */
 const MERGE_LINE = 'graphify-out/graph.json merge=graphify'
-async function keepGraphAttributesLocal($: EngineInterface): Promise<void> {
+async function keepGraphAttributesLocal($: EngineInterface, original: string | null): Promise<void> {
   const cwd = await $.session.cwd()
   const shared = await $.fs.read(`${cwd}/.gitattributes`).catch(() => null)
   if (shared === null || !shared.split(/\r?\n/).some(l => l.trim() === MERGE_LINE)) return
@@ -160,8 +175,9 @@ async function keepGraphAttributesLocal($: EngineInterface): Promise<void> {
   const localPath = /^([A-Za-z]:)?[\\/]/.test(local) ? local : `${cwd}/${local}`
   const had = await $.fs.read(localPath).catch(() => '')
   if (!had.split(/\r?\n/).some(l => l.trim() === MERGE_LINE)) await $.fs.write(localPath, `${had}${had && !had.endsWith('\n') ? '\n' : ''}${MERGE_LINE}\n`)
-  const rest = shared.split(/\r?\n/).filter(l => l.trim() !== MERGE_LINE)
-  if (rest.some(l => l.trim())) return void (await $.fs.write(`${cwd}/.gitattributes`, rest.join('\n')))
+  // Each line keeps its own end.
+  const rest = (original ?? shared).split(/(?<=\n)/).filter(l => l.trim() !== MERGE_LINE).join('')
+  if (rest.trim()) return void (await $.fs.write(`${cwd}/.gitattributes`, rest))
   const tracked = (await sh($, ['git', 'ls-files', '--error-unmatch', '.gitattributes'])).exitCode === 0
   if (tracked) await sh($, ['git', 'rm', '-q', '.gitattributes'])
   else if ((await $.env.get('OS')) === 'Windows_NT') await sh($, ['cmd', '/c', 'del', '/q', `${cwd}/.gitattributes`.replace(/\//g, '\\')])
@@ -175,6 +191,8 @@ let lastTree: string | null = null
 /**
  * A new commit: graphify's hook rebuilds its code in the background; once graph.json is newer than the commit
  * (or after a minute), the docs it changed go to Sonnet. A commit the hook did not see (a pull) brings its code too.
+ * Docs left waiting go in with any commit, and at the first look after a start. Sonnet is asked once for each of
+ * those, never every 10 seconds: after a failure the docs wait for the next one.
  */
 async function followCommits($: EngineInterface): Promise<void> {
   const p = await read($, project)
@@ -182,19 +200,28 @@ async function followCommits($: EngineInterface): Promise<void> {
   const head = (await sh($, ['git', 'rev-parse', 'HEAD'])).stdout.trim()
   const before = lastHead
   lastHead = head || lastHead
-  if (!head || before === null || before === head) return
+  if (!head || before === head) return
+  const cwd = await $.session.cwd()
+  const waiting = await docsWaitSince($, cwd)
+  if (before === null) {
+    if (waiting !== null) await whileFree(() => updateGraph($, { code: false }), before)
+    return
+  }
   const sinceBefore = Number((await sh($, ['git', 'log', '-1', '--format=%ct', before])).stdout.trim()) * 1000 + 1000
   const committed = Number((await sh($, ['git', 'log', '-1', '--format=%ct', head])).stdout.trim()) * 1000
-  const docs = (await sh($, ['git', 'diff', '--name-only', before, head])).stdout.split('\n').map(f => f.trim()).filter(f => DOC_FILE.test(f) && !f.startsWith('graphify-out/'))
+  const files = (await sh($, ['git', 'diff', '--name-only', before, head])).stdout.split('\n').map(f => f.trim()).filter(f => f && !f.startsWith('graphify-out/'))
+  const docs = files.filter(f => DOC_FILE.test(f))
   // graphify's hook runs after a commit made here, not after a pull, a rebase or a checkout: the reflog says which.
   const madeHere = /^commit/.test((await sh($, ['git', 'reflog', '-1', '--format=%gs'])).stdout.trim())
   const hooked = madeHere && /post-commit: installed/.test((await sh($, ['graphify', 'hook', 'status'])).stdout)
   // The hook has the code; with no docs there is nothing else to add.
-  if (hooked && !docs.length) return
-  graphBusy = true
-  try {
-    if (hooked) {
-      const cwd = await $.session.cwd()
+  if (hooked && !docs.length && waiting === null) return
+  const since = Number.isFinite(sinceBefore) && sinceBefore > 1000 ? sinceBefore : undefined
+  await whileFree(async () => {
+    // With docs alone the hook rebuilds nothing, so there is nothing to wait for.
+    if (hooked && files.length > docs.length) {
+      // On record first: a restart during the wait forgets this commit.
+      if (docs.length) await setDocsWait($, cwd, Math.min(waiting ?? Infinity, since ?? p.graphify ?? Infinity))
       // At most a minute by the wall clock; then the band goes on (its own update covers a hook that did not run).
       const deadline = Date.now() + 60_000
       while (Date.now() < deadline) {
@@ -204,7 +231,16 @@ async function followCommits($: EngineInterface): Promise<void> {
         if (!slept) break
       }
     }
-    await updateGraph($, { code: !hooked, since: Number.isFinite(sinceBefore) && sinceBefore > 1000 ? sinceBefore : undefined })
+    await updateGraph($, { code: !hooked, since })
+  }, before)
+}
+
+/** Runs a commit's update alone; if another began meanwhile, the next look takes the commit up again, from `before`. */
+async function whileFree(run: () => Promise<void>, before: string | null): Promise<void> {
+  if (graphBusy) return void (lastHead = before)
+  graphBusy = true
+  try {
+    await run()
   } finally {
     graphBusy = false
   }
@@ -260,7 +296,7 @@ async function readProject($: EngineInterface): Promise<void> {
   // Docs the code-only refresh left out keep it out of date too.
   const committed = graphify !== null && isRepo ? (await git('log', `--since=@${Math.floor(graphify / 1000)}`, '--name-only', '--format=', '--', '.', ':(exclude)graphify-out', ':(exclude).gitignore')).split('\n').map(f => f.trim()).filter(Boolean) : []
   const codeStale = graphify !== null && committed.length > 0 && (await touchedSince($, cwd, graphify, [...new Set(committed)])).length > 0
-  const docsWaiting = graphify !== null && Number((await $.fs.read(`${cwd}/${DOCS_SINCE}`).catch(() => '')).trim()) > 0
+  const docsWaiting = graphify !== null && (await docsWaitSince($, cwd)) !== null
   const graphStale = codeStale || docsWaiting
   await update($, project, (): ProjectChecks => ({ graphify, graphStale, graphRule, github, changed, ahead, behind, ponytail, git: isRepo }))
 }

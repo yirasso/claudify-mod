@@ -1,7 +1,8 @@
 """Merges the docs Sonnet extracted for the graph into graphify-out/graph.json, with no model.
 
-Run with graphify's own Python: graph_docs.py <project root> [extraction spec path].
-Reads graphify-out/.graphify_chunk_*.json (one per batch the band sent to Sonnet), then caches,
+Run with graphify's own Python: graph_docs.py <project root> <extraction spec path> <number of chunks>.
+Reads the first chunks of graphify-out/.graphify_chunk_*.json (one per batch the band sent to Sonnet; any more are
+left from a run that failed), then caches,
 merges, clusters, reports and exports the way the graphify skill's --update does, and deletes the chunks.
 """
 import json
@@ -20,7 +21,8 @@ from graphify.report import generate
 root = Path(sys.argv[1]).resolve()
 spec = sys.argv[2] if len(sys.argv) > 2 and Path(sys.argv[2]).exists() else None
 out = root / 'graphify-out'
-chunks = sorted(out.glob('.graphify_chunk_*.json'))
+found = sorted(out.glob('.graphify_chunk_*.json'))
+chunks = found[: int(sys.argv[3])] if len(sys.argv) > 3 else found
 
 
 def rel(path):
@@ -67,7 +69,8 @@ to_json(G, communities, str(graph_path), community_labels=labels, force=True)
 report = generate(G, communities, cohesion, labels, gods, surprises, detect(root), {'input': 0, 'output': 0}, str(root), suggested_questions=questions)
 (out / 'GRAPH_REPORT.md').write_text(report, encoding='utf-8')
 (out / '.graphify_labels.json').write_text(json.dumps({str(k): v for k, v in labels.items()}, ensure_ascii=False), encoding='utf-8')
-to_html(G, communities, str(out / 'graph.html'), community_labels=labels)
-for chunk in chunks:
+for chunk in found:
     chunk.unlink()
+# With a limit, a graph over it is drawn as its communities; without one, graphify refuses to draw it.
+to_html(G, communities, str(out / 'graph.html'), community_labels=labels, node_limit=5000)
 print(f'{G.number_of_nodes()} nodes, {G.number_of_edges()} edges, {len(communities)} communities; {len(sources)} docs merged')
