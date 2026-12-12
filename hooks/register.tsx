@@ -7,12 +7,14 @@ import type { Elements, EngineInterface, Register } from 'claude-code'
 
 import type { ProjectChecks, UsageLimit } from '../types'
 import { OFF, ON, ROOM, SIZE } from './bell'
+import type { GameMessage } from './game'
 
 const project = atom({ plugin: 'claudify', key: 'project' } as const, { graphify: null, graphStale: false, graphRule: false, github: null, changed: 0, ahead: 0, behind: 0, ponytail: null, git: true })
 const limits = atom({ plugin: 'claudify', key: 'limits' } as const, [])
 const weekStart = atom({ plugin: 'claudify', key: 'weekStart' } as const, null)
 const notify = atom({ plugin: 'claudify', key: 'notify' } as const, true)
 const best = atom({ plugin: 'claudify', key: 'best' } as const, 0)
+const muted = atom({ plugin: 'claudify', key: 'muted' } as const, false)
 const off = atom({ plugin: 'claudify', key: 'off' } as const, false)
 
 // ——— The knowledge graph, which follows the work by itself ———
@@ -328,6 +330,34 @@ async function playDone($: EngineInterface): Promise<void> {
   } else await $.audio.play({ asset: 'sounds/done.wav' })
 }
 
+/**
+ * The game's player on Windows, where the engine has none: one PowerShell, open while a game runs with the notes loaded,
+ * that plays the one each line names. Starting a PowerShell for each note would sound it half a second late.
+ */
+let player: ReturnType<typeof startPlayer> | null = null
+async function startPlayer($: EngineInterface) {
+  if ((await $.env.get('OS')) !== 'Windows_NT') return null
+  const folder = `${$.plugin.root}/sounds/notes`.replace(/\//g, '\\').replace(/'/g, "''")
+  const script = `$n=@{}; Get-ChildItem -LiteralPath '${folder}' -Filter *.wav | ForEach-Object { $p = New-Object Media.SoundPlayer $_.FullName; $p.Load(); $n[$_.BaseName] = $p }; while ($null -ne ($l = [Console]::In.ReadLine())) { if ($n[$l]) { $n[$l].Play() } }`
+  return (await $.process.open({ argv: ['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', script] })).token
+}
+async function openPlayer($: EngineInterface): Promise<void> {
+  player ??= startPlayer($)
+  await player.catch(() => (player = null))
+}
+async function closePlayer($: EngineInterface): Promise<void> {
+  const closing = player
+  player = null
+  const token = await closing?.catch(() => null)
+  if (token) await $.process.end({ token }).catch(() => undefined)
+}
+async function playNote($: EngineInterface, note: number): Promise<void> {
+  await openPlayer($)
+  const token = await player
+  if (token) await $.process.send({ token, text: `${note}\n` }).catch(() => (player = null))
+  else if (player) await $.audio.play({ asset: `sounds/notes/${note}.wav` })
+}
+
 /** Turns the done sound on or off, for every session (kept in the plugin's store). */
 async function toggleNotify($: EngineInterface): Promise<void> {
   const on = !(await read($, notify))
@@ -468,8 +498,10 @@ export const register: Register = on => {
     const started = await next(e)
     const notifyOn = await $.store.get('notify').catch(() => undefined)
     if (typeof notifyOn === 'boolean') await update($, notify, () => notifyOn)
-    const record = await $.store.get('best').catch(() => undefined)
+    const record = await $.store.get('best:notes').catch(() => undefined)
     if (typeof record === 'number') await update($, best, () => record)
+    const isMuted = await $.store.get('muted').catch(() => undefined)
+    if (typeof isMuted === 'boolean') await update($, muted, () => isMuted)
     await readProject($)
     const usage = await $.session.usage().catch(() => null)
     if (usage) await setLimits($, usage.rateLimits)
@@ -518,16 +550,26 @@ export const register: Register = on => {
     return (
       <Box width={0}>
         <Box position="absolute" anchor="above" right={1.5}>
-          <Client key="game" module="./game.tsx" props={{ best: await read($, best) }} width={columns} height={6} />
+          <Client key="game" module="./game.tsx" props={{ best: await read($, best), muted: await read($, muted) }} width={columns} height={6} />
         </Box>
       </Box>
     )
   })
   on('ui.message', { element: 'game' }, async ($, e, next) => {
-    const score = (e.data as { score?: unknown } | null)?.score
-    if (typeof score === 'number' && Number.isInteger(score) && score > (await read($, best))) {
-      await update($, best, () => score)
-      await $.store.set('best', score).catch(() => undefined)
+    const said = e.data as GameMessage
+    if ('mute' in said) {
+      const now = !(await read($, muted))
+      await update($, muted, () => now)
+      await $.store.set('muted', now).catch(() => undefined)
+    } else if ('start' in said) void openPlayer($)
+    else if ('note' in said) {
+      if (!(await read($, muted))) void playNote($, said.note).catch(() => undefined)
+    } else {
+      void closePlayer($)
+      if (said.score > (await read($, best))) {
+        await update($, best, () => said.score)
+        await $.store.set('best:notes', said.score).catch(() => undefined)
+      }
     }
     return next(e)
   })

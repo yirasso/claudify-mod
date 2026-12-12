@@ -56,14 +56,18 @@ It chimes when a turn over 30 seconds ends, so you can look away. Click it to tu
 
 ## A game for the wait
 
-The mascot stands on the band. Click it and it runs; every click after that is a jump.
+The mascot stands on the band with its guitar. Click it and the notes start coming: click again as each one crosses the ring, and it plays it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/game-dark.png">
-  <img src="docs/game-light.png" alt="The mini game over the band: the mascot jumps over a bug, with a full usage limit and a flying bug ahead, and the best score and the score on the right" width="900">
+  <img src="docs/game-light.png" alt="The mini game over the band: the mascot plays the guitar while colored notes come along the strings towards a ring, with five lives on the left and the streak, the best score, the score and the mute button on the right" width="900">
 </picture>
 
-Jump over the **bugs** and the **limits** at 100%, and stay on the ground under the **flying bugs**. It gets faster as you go, and your best score is kept. The game is in Claude Desktop only, and stops while the window is not in front.
+- **On time is worth more:** 100 for a *Perfect*, 50 for a *Good*, and up to four times that the more you play in a row.
+- **Five lives:** a note you let pass costs one, and 20 in a row gives one back. The tune gets faster as you go.
+- **Sound:** you hear the notes you play. The speaker on the right mutes the game, and it stays muted until you click it again.
+
+Your best score is kept. The game is in Claude Desktop only, and stops while the window is not in front.
 
 <sub>The pictures on this page are drawn from the plugin's own artwork, with example numbers.</sub>
 
@@ -120,7 +124,7 @@ Load your working copy with `claude --plugin-dir <path to the clone>`.
 | `hooks/bell.ts` | The bell's two drawings |
 | `hooks/press.tsx` | The area over the bell that takes the click |
 | `hooks/game.tsx` | The mini game |
-| `sounds/done.wav` | The chime |
+| `sounds/` | The chime, and the game's notes |
 | `tests/` | Tests for the band, the game and the graph |
 
 Issues and pull requests are welcome.

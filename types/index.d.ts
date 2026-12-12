@@ -23,6 +23,8 @@ declare module 'claude-code' {
       notify: boolean
       /** The game's best score (mirrored in the plugin's store, across sessions). */
       best: number
+      /** Whether the game plays no sound (mirrored in the plugin's store, across sessions). */
+      muted: boolean
       /** Whether Claudify is off for this project (/claudify off; /claudify turns it on). */
       off: boolean
     }
