@@ -267,7 +267,8 @@ async function readProject($: EngineInterface): Promise<void> {
 /** Asks GitHub what it has (quietly), so its dot knows; then reads the project again. */
 async function fetchRemote($: EngineInterface): Promise<void> {
   if ((await read($, off)) || !(await read($, project)).github) return
-  await sh($, ['git', 'fetch', '--quiet'], 60_000)
+  // Given up before the next one is due, so that two never run at once.
+  await sh($, ['git', 'fetch', '--quiet'], 25_000)
   await readProject($)
 }
 
@@ -439,9 +440,9 @@ export const register: Register = on => {
     // The checks stay current: a new graph, a plugin enabled or a new remote shows within 10 s.
     $.clock.every(10_000, () => void read($, off).then(o => (o ? undefined : readProject($).then(() => followCommits($)))).catch(() => undefined))
     if (!isOff && (await read($, project)).graphify !== null) void installGraphHook($).catch(() => undefined)
-    // What GitHub has: now and every 5 minutes.
+    // What GitHub has: now and every 30 seconds.
     void fetchRemote($).catch(() => undefined)
-    $.clock.every(300_000, () => void fetchRemote($).catch(() => undefined))
+    $.clock.every(30_000, () => void fetchRemote($).catch(() => undefined))
     return started
   })
 

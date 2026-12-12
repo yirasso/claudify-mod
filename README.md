@@ -28,7 +28,7 @@ You ask Claude to start the app, commit or pull; you do not need buttons for tha
 
 | | Yellow when |
 | --- | --- |
-| **GitHub** | There are files to commit, commits to push or commits to pull (GitHub is asked every 5 minutes). |
+| **GitHub** | There are files to commit, commits to push or commits to pull (GitHub is asked every 30 seconds). |
 | **graphify** | The graph is out of date, or the project's `CLAUDE.md` does not tell Claude to read it (`graphify claude install` adds that). |
 | **Ponytail** | Never: it is on or off. |
 
