@@ -18,7 +18,7 @@ for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
       const ok = (stdout = '') => ({ value: { exitCode: 0, stdout, stderr: '' } }) as never
       if (cmd === 'git rev-parse --is-inside-work-tree') return ok('true\n')
       if (cmd === 'git remote get-url origin') return ok('https://github.com/yirasso/nau.git\n')
-      return ok(' M src/app.ts\n')
+      return ok('')
     })
     on('session.usage', async () => ({ value: { startedAt: 0, context: {}, rateLimits: [{ kind: 'five_hour', percentUsed: 92, resetsAt: soon }, { kind: 'seven_day', percentUsed: 40 }] } }) as never)
     on('session.start', async () => ({ cwd: 'C:/Dev/Nau' }) as never)
@@ -28,11 +28,46 @@ for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
     expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toEqual(['project:folder', 'notify:toggle'])
     const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
     const line = texts.join(' ')
-    expect(line).toContain('● GitHub ○ graphify ● Ponytail')
+    expect(line).toContain('● GitHub ○ graphify no graph ● Ponytail')
     // From 70% a limit says how long until it resets.
     expect(line).toContain(surface === 'desktop' ? '5h 92% resets in 40m Week 40% Session +0%' : '5h ███████░ 92% resets in 40m Week ███░░░░░ 40% Session +0%')
     // On the desktop the two limits and the two buttons' icons are drawn.
     if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).length).toBe(4)
+  })
+}
+
+for (const [label, files, ahead, behind, color, why] of [
+  ['in step', 0, 0, 0, 'success', ''],
+  ['with work to send', 2, 1, 0, 'warning', '2 files to commit, 1 commit to push'],
+  ['with commits to pull', 0, 0, 3, 'warning', '3 to pull'],
+] as const) {
+  test(`GitHub's dot ${label}: ${color}, and why under the pointer`, async ($, on) => {
+    on('fs.read', async () => ({ deny: 'ENOENT' }) as never)
+    on('fs.list', async () => ({ value: [] }) as never)
+    on('settings.read', async () => ({ value: {} }) as never)
+    on('session.cwd', async () => ({ value: 'C:/Dev/Nau' }))
+    const ran: string[] = []
+    on('process.run', async (_$: unknown, e: { argv: readonly string[] }) => {
+      const cmd = e.argv.join(' ')
+      ran.push(cmd)
+      const ok = (stdout = '') => ({ value: { exitCode: 0, stdout, stderr: '' } }) as never
+      if (cmd === 'git rev-parse --is-inside-work-tree') return ok('true\n')
+      if (cmd === 'git remote get-url origin') return ok('https://github.com/yirasso/nau.git\n')
+      if (cmd === 'git status --porcelain') return ok(Array.from({ length: files }, (_, i) => ` M src/f${i}.ts`).join('\n'))
+      if (cmd === 'git rev-list --count HEAD --not --remotes') return ok(`${ahead}\n`)
+      if (cmd === 'git rev-list --count HEAD..@{u}') return ok(`${behind}\n`)
+      return ok('')
+    })
+    on('session.usage', async () => ({ value: { startedAt: 0, context: {}, rateLimits: [] } }) as never)
+    on('session.start', async () => ({ cwd: 'C:/Dev/Nau' }) as never)
+
+    await $.session.start({ cwd: 'C:/Dev/Nau', surface: 'desktop', isInteractive: true } as never)
+    const ui = await $.ui.mount({ plugin: 'claudify', surface: 'desktop', component: 'AbovePrompt', props: { hasSurvey: false, isWorking: false } as never })
+    const texts = await ui.findAll({ type: 'Text' })
+    expect((texts[0] as { props?: { color?: string } }).props?.color).toBe(color)
+    expect(texts.map(t => t.text).join(' ')).toContain(why ? `● GitHub ${why} ○` : '● GitHub ○')
+    await settle()
+    expect(ran).toContain('git fetch --quiet')
   })
 }
 

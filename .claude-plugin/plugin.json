@@ -1,6 +1,6 @@
 {
   "name": "claudify",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "One quiet row above the Claude Code prompt: whether GitHub, graphify and Ponytail are on, your usage limits, the project's folder and a sound for long turns. A knowledge graph follows your work by itself.",
   "author": {
     "name": "Tomas Girao"

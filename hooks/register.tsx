@@ -7,7 +7,7 @@ import type { Elements, EngineInterface, Register } from 'claude-code'
 
 import type { ProjectChecks, UsageLimit } from '../types'
 
-const project = atom({ plugin: 'claudify', key: 'project' } as const, { graphify: null, graphStale: false, graphRule: false, github: null, ponytail: null, git: true })
+const project = atom({ plugin: 'claudify', key: 'project' } as const, { graphify: null, graphStale: false, graphRule: false, github: null, changed: 0, ahead: 0, behind: 0, ponytail: null, git: true })
 const limits = atom({ plugin: 'claudify', key: 'limits' } as const, [])
 const weekStart = atom({ plugin: 'claudify', key: 'weekStart' } as const, null)
 const notify = atom({ plugin: 'claudify', key: 'notify' } as const, true)
@@ -241,6 +241,11 @@ async function readProject($: EngineInterface): Promise<void> {
   const isRepo = (await git('rev-parse', '--is-inside-work-tree')) === 'true'
   // GitHub: the origin remote points at a github.com repository.
   const github = /github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(await git('remote', 'get-url', 'origin'))?.[1] ?? null
+  // What GitHub does not have yet (changed files, commits on no remote), and what it has that the branch does not
+  // (as of the last fetch).
+  const changed = github ? (await git('status', '--porcelain')).split('\n').filter(Boolean).length : 0
+  const ahead = github ? Number(await git('rev-list', '--count', 'HEAD', '--not', '--remotes')) || 0 : 0
+  const behind = github ? Number(await git('rev-list', '--count', 'HEAD..@{u}')) || 0 : 0
   // Ponytail: the plugin enabled in the merged settings (user, project or local).
   const settings = (await $.settings.read().catch(() => ({}))) as { enabledPlugins?: Record<string, unknown> }
   // The rule that makes Claude read the graph: graphify's own section in the project's CLAUDE.md.
@@ -255,7 +260,14 @@ async function readProject($: EngineInterface): Promise<void> {
   const codeStale = graphify !== null && committed.length > 0 && (await touchedSince($, cwd, graphify, [...new Set(committed)])).length > 0
   const docsWaiting = graphify !== null && Number((await $.fs.read(`${cwd}/${DOCS_SINCE}`).catch(() => '')).trim()) > 0
   const graphStale = codeStale || docsWaiting
-  await update($, project, (): ProjectChecks => ({ graphify, graphStale, graphRule, github, ponytail, git: isRepo }))
+  await update($, project, (): ProjectChecks => ({ graphify, graphStale, graphRule, github, changed, ahead, behind, ponytail, git: isRepo }))
+}
+
+/** Asks GitHub what it has (quietly), so its dot knows; then reads the project again. */
+async function fetchRemote($: EngineInterface): Promise<void> {
+  if ((await read($, off)) || !(await read($, project)).github) return
+  await sh($, ['git', 'fetch', '--quiet'], 60_000)
+  await readProject($)
 }
 
 /** Keeps the rate-limit windows the band draws. */
@@ -351,11 +363,18 @@ type Desktop = Elements['desktop']
  */
 function bar($: EngineInterface, ui: Ui, Svg: Desktop['Svg'] | null, proj: ProjectChecks, usage: UsageLimit[], base: UsageLimit | null, notifyOn: boolean) {
   const { Box, Button, Text } = ui
-  // Green when on, hollow and dim when not, yellow when the graph is out of date or CLAUDE.md does not tell Claude to read it.
+  const count = (n: number, one: string, many: string) => (n > 0 ? [`${n} ${n === 1 ? one : many}`] : [])
+  const unsynced = [...count(proj.changed, 'file to commit', 'files to commit'), ...count(proj.ahead, 'commit to push', 'commits to push'), ...count(proj.behind, 'to pull', 'to pull')]
+  // Green when on, hollow and dim when not, yellow when something needs a look; `why` shows under the pointer.
   const checks = [
-    { label: 'GitHub', on: !!proj.github, stale: false },
-    { label: 'graphify', on: proj.graphify !== null, stale: proj.graphify !== null && (proj.graphStale || !proj.graphRule) },
-    { label: 'Ponytail', on: !!proj.ponytail, stale: false },
+    { label: 'GitHub', on: !!proj.github, stale: unsynced.length > 0, why: proj.github ? unsynced.join(', ') : 'no repo' },
+    {
+      label: 'graphify',
+      on: proj.graphify !== null,
+      stale: proj.graphify !== null && (proj.graphStale || !proj.graphRule),
+      why: proj.graphify === null ? 'no graph' : !proj.graphRule ? 'not in CLAUDE.md' : proj.graphStale ? 'out of date' : '',
+    },
+    { label: 'Ponytail', on: !!proj.ponytail, stale: false, why: '' },
   ]
   const now = Date.now()
   // A window past its reset reads empty until the next response.
@@ -381,6 +400,11 @@ function bar($: EngineInterface, ui: Ui, Svg: Desktop['Svg'] | null, proj: Proje
               {c.on ? '●' : '○'}
             </Text>
             <Text dimColor={!c.on}>{c.label}</Text>
+            {c.why && (
+              <Box display="none" hover={{ display: 'flex' }}>
+                <Text dimColor>{c.why}</Text>
+              </Box>
+            )}
           </Box>
         ))}
       </Box>
@@ -432,6 +456,9 @@ export const register: Register = on => {
     // The checks stay current: a new graph, a plugin enabled or a new remote shows within 10 s.
     $.clock.every(10_000, () => void read($, off).then(o => (o ? undefined : readProject($).then(() => followCommits($)))).catch(() => undefined))
     if (!isOff && (await read($, project)).graphify !== null) void installGraphHook($).catch(() => undefined)
+    // What GitHub has: now and every 5 minutes.
+    void fetchRemote($).catch(() => undefined)
+    $.clock.every(300_000, () => void fetchRemote($).catch(() => undefined))
     return started
   })
 
