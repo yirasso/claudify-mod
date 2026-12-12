@@ -26,7 +26,7 @@ You ask Claude to start the app, commit or pull; you do not need buttons for tha
 | **GitHub · graphify · Ponytail** | A green dot when it is on, a hollow one when it is not. GitHub's is yellow while there are files to commit, commits to push or commits to pull (GitHub is asked every 5 minutes). graphify's is yellow when the graph is out of date, or when the project's `CLAUDE.md` does not tell Claude to read it (`graphify claude install` adds that). |
 | **5h · Week** | How much of each usage limit is used. From 70% the meter turns amber (red from 90%) and says how long until it resets. |
 | **Session +N%** | How much of the week this session used. |
-| **The mascot** | Turns on or off a short chime when a turn over a minute ends. It rings a bell while the sound is on and sleeps while it is off. |
+| **The mascot** | Turns on or off a short chime when a turn over a minute ends. It holds a bell over its head while the sound is on and sleeps while it is off, and grows a little under the pointer. |
 
 ## The knowledge graph follows your work
 
@@ -79,6 +79,7 @@ Load your working copy with `claude --plugin-dir <path to the clone>`.
 | `types/index.d.ts` | The plugin's state contract |
 | `scripts/graph_docs.py` | Merges the docs Claude read into the graphify graph, with no model |
 | `hooks/mascot.ts` | The mascot's two drawings |
+| `hooks/press.tsx` | The area over the mascot that takes the click |
 | `sounds/done.wav` | The chime |
 | `tests/` | Tests for the band and the graph |
 

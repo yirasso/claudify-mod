@@ -13,7 +13,7 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 - **Installed for Tomás from GitHub** as `claudify@claudify-mod`: the marketplace `claudify-mod` (it was `tomas-plugins`, then `yirasso`, until 2026-10-10) is `yirasso/claudify-mod` (`.claude-plugin/marketplace.json`, with the plugin at `source: "./"`). Claude Code runs a copy in `~/.claude/plugins/cache/claudify-mod/claudify/<version>/`, not this folder.
   - **To ship a change:** bump `version` in `.claude-plugin/plugin.json`, commit, push to `main`, then `claude plugin update claudify@claudify-mod` and `/reload-plugins`.
   - **To try edits before pushing:** `claude --plugin-dir C:\Dev\claudify-mod`.
-- **The `claude` CLI is not on PATH.** The binary is `claude-code\<version>\<hash>\claude.exe`, under `%APPDATA%\Claude` or, with the Store app, `%LOCALAPPDATA%\Claude-Data\<app id>`; a running `claude.exe` process gives its path. Test with the version the app runs: an older one refuses a drawing inside a Button.
+- **The `claude` CLI is not on PATH.** The binary is `claude-code\<version>\<hash>\claude.exe`, under `%APPDATA%\Claude` or, with the Store app, `%LOCALAPPDATA%\Claude-Data\<app id>`; a running `claude.exe` process gives its path. Test with the version the app runs: an older one may refuse the drawn band.
 - **Every change ships.** After each change (the three checks below passing): bump `version`, commit, push to `main`, `claude plugin update claudify@claudify-mod` and `/reload-plugins`, so Tomás sees it in Claude straight away. No separate HTML mock-up: the UI is designed directly in `hooks/register.tsx`.
 - **Before finishing a change**, all three must pass:
   - `claude plugin validate .`
@@ -26,12 +26,13 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 - `hooks/hooks.json`: `{ "modules": ["./register.tsx"] }`.
 - `hooks/register.tsx`: every hook.
   - **Events handled:** `session.start`, `turn.complete`, `ui.render` (`AbovePrompt`), `session.measure` (the limit meters), `session.end`, `command.run` (`/claudify off`, `/claudify`).
-  - **The band:** `bar`. On the desktop the meters and the mascot are `Svg` (`meterSvg`, `mascot.ts`); elsewhere, and through the hook's `.catch` on a Claude Code that refuses a drawing inside a Button, they are text.
+  - **The band:** `bar`. On the desktop the meters and the mascot are `Svg` (`meterSvg`, `mascot.ts`); elsewhere, and through the hook's `.catch` on a Claude Code that refuses the drawn band, they are text.
   - **The checks:** `readProject` (every 10 s, via `$.clock.every`, and after each turn); `fetchRemote` (every 5 min) so GitHub's dot knows what there is to pull.
   - **The graph, with no button:** `followTurn` (after a main-thread turn that changed code: the code graph, no model) and `followCommits` (a new HEAD: for a commit made here, by the reflog, graphify's post-commit hook, installed by `installGraphHook`, rebuilds the code, and the band waits at most a minute for graph.json before sending that commit's docs to Sonnet; for a pull, rebase or checkout, which run no hook, the band updates the code itself). Both run `updateGraph`, one at a time (`graphBusy`); a failure is a toast (`graphFailed`).
   - **Docs** (`.md`, `.mdx`, `.txt`, `.rst`) go to Sonnet 5.5 (medium effort) through `$.model.complete` (`addDocs`): their text in batches, with the graphify skill's own extraction spec (`~/.claude/skills/graphify/references/extraction-spec.md`). `scripts/graph_docs.py`, run with graphify's Python, merges the chunks into the graph in code. Docs left for later keep their date in `graphify-out/.claudify_docs_since`.
 - `types/index.d.ts`: the state contract (`PluginState`). The atoms are `project`, `limits`, `weekStart` (the weekly reading the session started from: «Session +N%» is the week minus it; a weekly reset or `/clear` starts it over), `notify` and `off`.
-- `hooks/mascot.ts`: the mascot's two drawings (`AWAKE`, `ASLEEP`), a finer cousin of the crab in Flows' `hooks/draw.ts`: 44 by 36 cells at one pixel each. Tomás found the first one, on Flows' 30 by 28 grid, too plain (0.12.1): he wants it cute, with detail.
+- `hooks/mascot.ts`: the mascot's two drawings (`AWAKE`, `ASLEEP`), a finer cousin of the crab in Flows' `hooks/draw.ts`: 40 by 36 cells at one pixel each, at rest and (`hover`) 12% bigger. Tomás found the first one, on Flows' 30 by 28 grid, too plain (0.12.1): he wants it cute, with detail; and the bell big and centred, over its head (0.13.0).
+- `hooks/press.tsx`: the `Client` over the mascot that takes the click (`ui.message`), on the desktop. A `Button` there always gets the app's highlight under the pointer, and Tomás wants the mascot to grow instead.
 - `docs/band.png`: a drawing of the band made from its own SVGs, not a screenshot.
 - `tests/`: `band`, `graph`.
 
@@ -55,6 +56,9 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 - **`$.fs.write`/`read` with a relative path** resolve against the process, not the session folder: build paths from `$.session.cwd()`.
 - **`graphify update .`** (code only) re-reads `README.md` as code and drops its semantic nodes; the next docs pass brings them back.
 - **`graphify hook install`** adds post-commit/post-checkout hooks (code only, background rebuild) and a merge driver line in `.gitattributes`; `keepGraphAttributesLocal` moves that line to `.git/info/attributes`.
+
+- **A hover `display` on a `position: "absolute"` Box** is shown by the desktop app as a floating card, not in its place: move the Box with a hover `top` instead, in a keyed Box that clips (`overflow="hidden"`).
+- **A `Client` in an absolute Box** needs a `height` in cells: a percentage leaves its click area one line tall.
 
 **Test kit**
 - `on(...)` answers return `{ value: ... }`.

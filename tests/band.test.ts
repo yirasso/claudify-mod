@@ -25,14 +25,17 @@ for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
 
     await $.session.start({ cwd: 'C:/Dev/Nau', surface, isInteractive: true } as never)
     const ui = await $.ui.mount({ plugin: 'claudify', surface, component: 'AbovePrompt', props: { hasSurvey: false, isWorking: false } as never })
-    expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toEqual(['notify:toggle'])
+    expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toEqual(surface === 'desktop' ? [] : ['notify:toggle'])
     const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
     const line = texts.join(' ')
     expect(line).toContain('● GitHub ○ graphify ● Ponytail')
     // From 70% a limit says how long until it resets.
     expect(line).toContain(surface === 'desktop' ? '5h 92% resets in 40m Week 40% Session +0%' : '5h ███████░ 92% resets in 40m Week ███░░░░░ 40% Session +0%')
-    // On the desktop the two limits and the mascot are drawn.
-    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).length).toBe(3)
+    // On the desktop the two limits are drawn, and the mascot: its room, at rest and bigger, under a clear area to click.
+    if (surface === 'desktop') {
+      expect((await ui.findAll({ type: 'Svg' })).length).toBe(5)
+      expect((await ui.findAll({ type: 'Client' })).map(c => c.key)).toEqual(['notify:toggle'])
+    }
   })
 }
 
@@ -127,10 +130,10 @@ test('the mascot turns the done sound for long turns on and off, and sleeps whil
   expect(chimes()).toBe(1)
   const drawn = async () => ((await ui.findAll({ type: 'Svg' })).at(-1) as { props?: { source?: string } } | undefined)?.props?.source
   const awake = await drawn()
-  await ui.press({ key: 'notify:toggle' })
+  await ui.pointer({ type: 'down', x: 1, y: 1, button: 'left' })
   expect(await drawn()).not.toBe(awake)
   expect(stored.notify).toBe(false)
-  expect(await ui.find({ key: 'notify:toggle' })).toMatchObject({ props: { label: 'Sound off' } })
+  expect((await ui.findAll({ type: 'Svg' })).at(-1)).toMatchObject({ props: { alt: 'Sound off' } })
   await turn(90_000)
   expect(chimes()).toBe(1)
 

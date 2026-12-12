@@ -6,7 +6,7 @@ import { atom, read, update } from 'claude-code'
 import type { Elements, EngineInterface, Register } from 'claude-code'
 
 import type { ProjectChecks, UsageLimit } from '../types'
-import { ASLEEP, AWAKE, SIZE } from './mascot'
+import { ASLEEP, AWAKE, ROOM, SIZE } from './mascot'
 
 const project = atom({ plugin: 'claudify', key: 'project' } as const, { graphify: null, graphStale: false, graphRule: false, github: null, changed: 0, ahead: 0, behind: 0, ponytail: null, git: true })
 const limits = atom({ plugin: 'claudify', key: 'limits' } as const, [])
@@ -341,10 +341,10 @@ type Desktop = Elements['desktop']
 
 /**
  * The band, one row: a dot for each check, a meter for each limit and the session's share of the week; at the end,
- * the sound: the mascot rings a bell while it is on and sleeps while it is off. `Svg` is the desktop's; without it the
+ * the sound: the mascot holds a bell while it is on and sleeps while it is off. `desktop` is the desktop's table; without it the
  * meters and the button are text.
  */
-function bar($: EngineInterface, ui: Ui, Svg: Desktop['Svg'] | null, proj: ProjectChecks, usage: UsageLimit[], base: UsageLimit | null, notifyOn: boolean) {
+function bar($: EngineInterface, ui: Ui, desktop: Desktop | null, proj: ProjectChecks, usage: UsageLimit[], base: UsageLimit | null, notifyOn: boolean) {
   const { Box, Button, Text } = ui
   // Green when on, hollow and dim when not. Yellow: GitHub with work to commit, push or pull; graphify with a graph
   // out of date, or one CLAUDE.md does not tell Claude to read.
@@ -368,6 +368,7 @@ function bar($: EngineInterface, ui: Ui, Svg: Desktop['Svg'] | null, proj: Proje
   const week = usage.find(x => x.kind === 'seven_day')
   const session = week && base && !(week.resetsAt && Date.parse(week.resetsAt) <= now) ? Math.max(0, week.percentUsed - base.percentUsed) : null
   const sound = notifyOn ? 'Sound on' : 'Sound off'
+  const mascot = notifyOn ? AWAKE : ASLEEP
   return (
     <Box flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={3} flexWrap="wrap">
       <Box flexDirection="row" alignItems="center" columnGap={2} flexWrap="wrap">
@@ -384,8 +385,8 @@ function bar($: EngineInterface, ui: Ui, Svg: Desktop['Svg'] | null, proj: Proje
         {meters.map(m => (
           <Box key={`limit:${m.label}`} flexDirection="row" alignItems="center" gap={1}>
             <Text dimColor>{m.label}</Text>
-            {Svg ? (
-              <Svg source={meterSvg(m.used, m.tone)} alt={`${m.label} limit: ${m.percent} used`} width={64} height={5} />
+            {desktop ? (
+              <desktop.Svg source={meterSvg(m.used, m.tone)} alt={`${m.label} limit: ${m.percent} used`} width={64} height={5} />
             ) : (
               <Text color={m.tone === 'ok' ? undefined : m.tone}>{'█'.repeat(Math.round((m.used / 100) * BAR)) + '░'.repeat(BAR - Math.round((m.used / 100) * BAR))}</Text>
             )}
@@ -401,9 +402,24 @@ function bar($: EngineInterface, ui: Ui, Svg: Desktop['Svg'] | null, proj: Proje
             <Text tabular>{`+${Number(session.toFixed(1))}%`}</Text>
           </Box>
         )}
-        <Button key="notify:toggle" plain label={sound} onPress={() => toggleNotify($)}>
-          {Svg ? <Svg source={notifyOn ? AWAKE : ASLEEP} alt={sound} width={SIZE.width} height={SIZE.height} /> : null}
-        </Button>
+        {desktop ? (
+          // Under the pointer the mascot at rest moves out of the Box, which clips it, and the bigger one moves in. Not by a
+          // hover `display`: the app shows what that reveals as a floating card.
+          <desktop.Box key="notify" overflow="hidden">
+            <desktop.Svg source={ROOM} alt={sound} {...SIZE} />
+            <desktop.Box position="absolute" top={0} left={0} hover={{ top: -99 }}>
+              <desktop.Svg source={mascot.rest} alt={sound} {...SIZE} />
+            </desktop.Box>
+            <desktop.Box position="absolute" top={-99} left={0} hover={{ top: 0 }}>
+              <desktop.Svg source={mascot.hover} alt={sound} {...SIZE} />
+            </desktop.Box>
+            <desktop.Box position="absolute" top={0} left={0} right={0}>
+              <desktop.Client key="notify:toggle" module="./press.tsx" props={null} width="100%" height={3} />
+            </desktop.Box>
+          </desktop.Box>
+        ) : (
+          <Button key="notify:toggle" plain label={sound} onPress={() => toggleNotify($)} />
+        )}
       </Box>
     </Box>
   )
@@ -436,14 +452,20 @@ export const register: Register = on => {
     const below = await next(e).catch(() => null)
     const ui = $.ui.resolve(e)
     const { Box } = ui
-    const Svg = e.surface === 'desktop' ? $.ui.resolve(e).Svg : null
-    return <Box flexDirection="column">{below}{bar($, ui, Svg, await read($, project), await read($, limits), await read($, weekStart), await read($, notify))}</Box>
+    const desktop = e.surface === 'desktop' ? $.ui.resolve(e) : null
+    return <Box flexDirection="column">{below}{bar($, ui, desktop, await read($, project), await read($, limits), await read($, weekStart), await read($, notify))}</Box>
   }).catch(async ($, e, next) => {
-    // A Claude Code that takes no drawing inside a Button (2.1.310 does not) gets the band in text.
+    // A Claude Code that refuses the drawn band gets the band in text.
     const below = await next(e).catch(() => null)
     const ui = $.ui.resolve(e)
     const { Box } = ui
     return <Box flexDirection="column">{below}{bar($, ui, null, await read($, project), await read($, limits), await read($, weekStart), await read($, notify))}</Box>
+  })
+
+  // A click on the drawn mascot (press.tsx).
+  on('ui.message', { element: 'notify:toggle' }, async ($, e, next) => {
+    if (e.data === 'press') await toggleNotify($)
+    return next(e)
   })
 
   // /claudify off hides the band and stops its automatic work in this project; /claudify brings them back.
