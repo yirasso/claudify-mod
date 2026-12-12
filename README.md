@@ -2,60 +2,40 @@
 
 # Claudify
 
-**Your project's everyday actions, one click away, in a band above the Claude Code prompt.**
+**Your project and your limits at a glance, in one quiet row above the Claude Code prompt.**
 
-Start the app, save to GitHub, keep a knowledge graph and a typecheck current, and watch your usage limits, all without leaving the conversation or spending a model turn on chores.
+See what is set up, how much of your usage is left and what this session cost, while a knowledge graph follows your work by itself.
 
 [![Version](https://img.shields.io/github/package-json/v/yirasso/claudify-mod?filename=.claude-plugin%2Fplugin.json&label=version&color=D97757)](.claude-plugin/plugin.json)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)](https://docs.claude.com/en/docs/claude-code)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)](#requirements)
 
-<img src="docs/band.png" alt="The Claudify band above the Claude Code prompt: Start Project, Install deps and Update Graph on the left; GitHub, graphify and Ponytail dots, the 5-hour and weekly limit bars, the session's share of the week, and folder, VS Code and sound buttons on the right" width="900">
+<img src="docs/band.png" alt="The Claudify band: GitHub, graphify and Ponytail dots on the left; the 5-hour and weekly limit meters, the session's share of the week, and the folder and sound buttons on the right" width="900">
 
 </div>
 
 ## Why
 
-Claude Code is great at changing code. The chores around it, starting the dev server, committing and pushing, pulling, keeping docs and graphs fresh, checking types, add up to dozens of small prompts a day. Claudify turns them into buttons and background work that run **in code, with no model**, and calls a model only where one is truly needed (a commit message, reading your docs).
+You ask Claude to start the app, commit or pull; you do not need buttons for that. What you do need is to see, without asking, whether the project is set up and how much of your limits is left. Claudify shows that and nothing else.
 
 ## What's in the band
 
-### Run
-
-| Button | What it does |
+| | What it shows or does |
 | --- | --- |
-| **▶ Start / ■ Stop Project** | Runs what your project runs and shows its last lines: a `package.json` script (`dev`, `start`, `serve`, `preview`, with your lockfile's package manager), `npx expo start`, `cargo run`, `go run .`, Django, `main.py`/`app.py` (through `uv run` with a `uv.lock`), or a Godot project. Stop ends the whole process tree. |
-| **↗ Open** | Opens the dev server's address while it runs. |
-| **✕ Free port N and start** | When a start fails on a taken port, ends what holds it and starts again. |
-| **✦ Send error to Claude** | When a run fails, sends the command, exit code and last 40 lines to Claude to fix. |
-| **⬇ Install deps** | Appears when `package.json` or the lockfile is newer than the last install (or `uv.lock` than `.venv`). |
-| **⚒ Build** | Runs the `build` script (or `cargo build --release`). |
+| **GitHub · graphify · Ponytail** | A green dot when it is on, a hollow one when it is not. graphify's is yellow when the graph is out of date, or when the project's `CLAUDE.md` does not tell Claude to read it (`graphify claude install` adds that). |
+| **5h · Week** | How much of each usage limit is used. From 70% the meter turns amber (red from 90%) and says how long until it resets. |
+| **Session +N%** | How much of the week this session used. |
+| **Folder** | Opens the project's folder, in front. |
+| **Bell** | Turns on or off a short chime when a turn over a minute ends. |
 
-### Save to GitHub
+## The knowledge graph follows your work
 
-| Button | What it does |
-| --- | --- |
-| **↑ Save Changes (N)** | Commits and pushes, or creates and publishes a private repo. Claude Haiku writes the message and **nothing runs until you confirm**. It stands out past 15 files or two hours after the last commit. |
-| **Secrets check** | Before committing, warns about `.env` files, keys and tokens in the diff (names only, never the secret) and can leave them out via `.gitignore`. |
-| **↶ Undo** | For 10 seconds after a save, reverts that commit and pushes the revert. |
-| **↓ Pull (N)** | Appears when GitHub is ahead (checked every 5 minutes). Pulls even with local changes (`--rebase --autostash`); on a conflict, **✦ Resolve conflicts with Claude** hands it over. |
-| **⎇ branch** | Shown when you are not on `main`. |
+In a project with a [graphify](https://github.com/Graphify-Labs/graphify) graph, with no button:
 
-### Keep the project healthy, automatically
-
-- **Knowledge graph** ([graphify](https://github.com/Graphify-Labs/graphify)): after each turn that changed code, the code graph is rebuilt with no model; graphify's git hook (installed for you) rebuilds it after each commit; docs a commit or a pull brought are read by Claude Sonnet with no button. A yellow dot and **↻ Update Graph** appear only if something is left behind.
-- **Types**: after each turn that changed code, your typecheck runs in the background (your `typecheck` script, `tsc --noEmit`, or `cargo check`). A red **● Types** shows the errors and **✦ Send type errors to Claude**.
-- **⚙ Setup Project**: one click turns a folder into a full project: [Ponytail](https://github.com/DietrichGebert/ponytail) on, graph built (with graphify's rule added to `CLAUDE.md`, so Claude actually reads it), private GitHub repo created.
-
-### At a glance
-
-- **GitHub · graphify · Ponytail · Types** dots: green when on, yellow when out of date, red when failing.
-- **5h** and **Week** limit bars, with the time until they reset from 70%, and **Session +N%**: how much of the week this session used.
-- **📁** opens the folder in front, **</>** opens VS Code (when installed), **🔔** plays a short chime when a turn over a minute ends.
-- A line under the band tells you if something it needs is missing (git, the GitHub CLI or its login, graphify).
-
-Finished work folds back after 2 seconds, so the band stays one line most of the time.
+- After each turn that changed code, the code graph is rebuilt, with no model.
+- After each commit, graphify's git hook (installed for you) rebuilds it, and Claude Sonnet reads the docs the commit changed.
+- After a pull, the code and the docs it brought go in too.
 
 ## Install
 
@@ -74,24 +54,14 @@ To turn Claudify off in one project, type `/claudify off`; `/claudify` brings it
 
 | Needed for | Tool |
 | --- | --- |
-| Everything git | [git](https://git-scm.com) |
-| Save Changes, Pull, Setup Project | [GitHub CLI](https://cli.github.com) (`gh auth login`) |
+| The GitHub dot | [git](https://git-scm.com) |
 | The knowledge graph | [graphify](https://github.com/Graphify-Labs/graphify) (`uv tool install graphifyy`) and its Claude Code skill |
-| Setup Project's Ponytail step | The [Ponytail](https://github.com/DietrichGebert/ponytail) marketplace |
 
-Everything else is optional: buttons only appear when they apply. Claudify is tested most on **Windows** in Claude Desktop; macOS and Linux are supported but less exercised.
+Claude Code versions that cannot draw inside a button show the band in text. Claudify is tested most on **Windows** in Claude Desktop; macOS and Linux are supported but less exercised.
 
 ## Models and privacy
 
-Claudify calls a model only through Claude Code itself, on your own account:
-
-| When | Model |
-| --- | --- |
-| Save Changes' commit message | Claude Haiku |
-| Setup Project's first commit message, and reading changed docs for the graph | Claude Sonnet |
-| Send error / types / conflicts to Claude | Your session's model (it is your next prompt) |
-
-Nothing is sent anywhere else. Secrets are detected locally and never shown or sent.
+Claudify calls a model for one thing only: Claude Sonnet reads the docs a commit or a pull changed, for the graph, through Claude Code itself and on your own account. Nothing is sent anywhere else.
 
 ## Develop
 
@@ -111,7 +81,7 @@ Load your working copy with `claude --plugin-dir <path to the clone>`.
 | `scripts/graph_docs.py` | Merges the docs Claude read into the graphify graph, with no model |
 | `scripts/open_folder.ps1` | Opens the project folder in Explorer, in front (Windows) |
 | `sounds/done.wav` | The chime |
-| `tests/` | Tests for every action, check and flow |
+| `tests/` | Tests for the band and the graph |
 
 Issues and pull requests are welcome.
 

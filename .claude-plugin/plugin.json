@@ -1,7 +1,7 @@
 {
   "name": "claudify",
-  "version": "0.9.6",
-  "description": "Your project's everyday actions in a band above the Claude Code prompt: start the app, save to GitHub with Undo, pull, build, a knowledge graph and a typecheck that follow your work, and your usage limits.",
+  "version": "0.10.0",
+  "description": "One quiet row above the Claude Code prompt: whether GitHub, graphify and Ponytail are on, your usage limits, the project's folder and a sound for long turns. A knowledge graph follows your work by itself.",
   "author": {
     "name": "Tomas Girao"
   },
@@ -11,12 +11,9 @@
   "keywords": [
     "claude-code",
     "plugin",
+    "status",
     "github",
-    "git",
     "graphify",
-    "typecheck",
-    "dev-server",
-    "productivity",
     "usage-limits"
   ],
   "types": "./types/index.d.ts"

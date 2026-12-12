@@ -7,7 +7,7 @@
     {
       "name": "claudify",
       "source": "./",
-      "description": "Your project's everyday actions in a band above the prompt: start, save to GitHub, pull, build, a graph and typecheck that follow your work, and your usage limits."
+      "description": "One quiet row above the Claude Code prompt: whether GitHub, graphify and Ponytail are on, your usage limits, the project's folder and a sound for long turns. A knowledge graph follows your work by itself."
     }
   ]
 }
