@@ -6,7 +6,7 @@ import { atom, read, update } from 'claude-code'
 import type { Elements, EngineInterface, Register } from 'claude-code'
 
 import type { ProjectChecks, UsageLimit } from '../types'
-import { ASLEEP, AWAKE } from './mascot'
+import { ASLEEP, AWAKE, SIZE } from './mascot'
 
 const project = atom({ plugin: 'claudify', key: 'project' } as const, { graphify: null, graphStale: false, graphRule: false, github: null, changed: 0, ahead: 0, behind: 0, ponytail: null, git: true })
 const limits = atom({ plugin: 'claudify', key: 'limits' } as const, [])
@@ -402,7 +402,7 @@ function bar($: EngineInterface, ui: Ui, Svg: Desktop['Svg'] | null, proj: Proje
           </Box>
         )}
         <Button key="notify:toggle" plain label={sound} onPress={() => toggleNotify($)}>
-          {Svg ? <Svg source={notifyOn ? AWAKE : ASLEEP} alt={sound} width={40} height={32} /> : null}
+          {Svg ? <Svg source={notifyOn ? AWAKE : ASLEEP} alt={sound} width={SIZE.width} height={SIZE.height} /> : null}
         </Button>
       </Box>
     </Box>
