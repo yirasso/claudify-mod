@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { OFF, ON } from '../hooks/bell'
 
 /** Lets background work move on (the kit's clock is not running). */
 async function settle(): Promise<void> {
@@ -176,4 +177,11 @@ test('/claudify off hides the band and stops the automatic work; /claudify bring
   await $.command.run({ command: 'claudify', args: '' } as never)
   expect(stored['off:c:/dev/nau']).toBeUndefined()
   expect((await ui.findAll({ type: 'Text' })).length > 0).toBe(true)
+})
+
+test('the bell is still until the pointer is over it', async () => {
+  for (const bell of [ON, OFF]) {
+    expect(bell.rest).not.toContain('animation')
+    expect(bell.hover).toContain('animation')
+  }
 })

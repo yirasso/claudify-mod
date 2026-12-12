@@ -1,6 +1,6 @@
 // The sound's button on the desktop: a bell that rings while the sound is on, and sleeps, gray, while it is off. Pixel art
-// on a 32 by 32 grid, drawn at one pixel a cell and moved by CSS inside the SVG. Each comes at rest and, for under the
-// pointer, a little bigger on the same canvas.
+// on a 32 by 32 grid, drawn at one pixel a cell. Each comes at rest, quite still, and, for under the
+// pointer, a little bigger on the same canvas and moved by CSS inside the SVG.
 
 const SIDE = 32
 /** How much it grows under the pointer. */
@@ -16,12 +16,12 @@ const SLEEP = '#8f8d87'
 const rect = (x: number, y: number, w: number, h: number, color: string): string => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${color}"/>`
 
 function drawing(css: string, inner: string): Drawing {
-  const svg = (scale: number): string => {
+  const svg = (scale: number, style: string): string => {
     const side = SIDE / scale
     const box = [(SIDE - side) / 2, (SIDE - side) / 2, side, side].map(n => Number(n.toFixed(2))).join(' ')
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIDE}" height="${SIDE}" viewBox="${box}" shape-rendering="crispEdges"><style>${css}</style>${inner}</svg>`
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIDE}" height="${SIDE}" viewBox="${box}" shape-rendering="crispEdges">${style}${inner}</svg>`
   }
-  return { rest: svg(1), hover: svg(GROWTH) }
+  return { rest: svg(1, ''), hover: svg(GROWTH, `<style>${css}</style>`) }
 }
 /** Nothing drawn: it holds the bell's room in the band. */
 export const ROOM = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIDE}" height="${SIDE}" viewBox="0 0 ${SIDE} ${SIDE}"></svg>`
@@ -39,11 +39,11 @@ const dome = (m: Metal): string =>
   rect(5, 21, 22, 2, m.dark) + rect(6, 21, 8, 1, m.fill)
 const clapper = (m: Metal): string => rect(13, 23, 6, 2, m.shade) + rect(14, 25, 4, 1, m.dark)
 
-/** On: it swings from its ring, the clapper behind it, twice every 6 seconds. */
+/** On: under the pointer it swings from its ring, the clapper behind it, without a pause: the clock runs while it is hidden. */
 export const ON = drawing(
-  '.b,.c{transform-origin:16px 6px;animation:b 6s ease-in-out infinite}.c{animation-name:c}' +
-    '@keyframes b{0%,14%,100%{transform:rotate(0)}2%,6%,10%{transform:rotate(13deg)}4%,8%{transform:rotate(-13deg)}12%{transform:rotate(-5deg)}}' +
-    '@keyframes c{0%,15%,100%{transform:rotate(0)}3%,7%,11%{transform:rotate(19deg)}5%,9%{transform:rotate(-19deg)}13%{transform:rotate(-7deg)}}',
+  '.b,.c{transform-origin:16px 6px;animation:b .6s ease-in-out infinite}.c{animation-name:c}' +
+    '@keyframes b{0%,50%,100%{transform:rotate(0)}25%{transform:rotate(13deg)}75%{transform:rotate(-13deg)}}' +
+    '@keyframes c{0%,50%,100%{transform:rotate(0)}30%{transform:rotate(19deg)}80%{transform:rotate(-19deg)}}',
   `<g class="c">${clapper(GOLD)}</g><g class="b">${dome(GOLD)}</g>`,
 )
 
@@ -51,7 +51,7 @@ export const ON = drawing(
 const z = (x: number, y: number, n: number): string =>
   rect(x, y, n, 1, SLEEP) + Array.from({ length: n - 2 }, (_, i) => rect(x + n - 2 - i, y + 1 + i, 1, 1, SLEEP)).join('') + rect(x, y + n - 1, n, 1, SLEEP)
 
-/** Off: gray and still but for its breath, two z's rising in turn. */
+/** Off: gray, with two z's; under the pointer it breathes and the z's come and go in turn. */
 export const OFF = drawing(
   '.z{animation:z 4s ease-in-out infinite}.y{animation-delay:-2s}@keyframes z{0%,100%{opacity:.3}50%{opacity:1}}.h{animation:h 4s steps(1) infinite}@keyframes h{50%{transform:translateY(1px)}}',
   `<g class="h">${clapper(GRAY)}${dome(GRAY)}</g><g class="z">${z(21, 8, 4)}</g><g class="z y">${z(24, 3, 5)}</g>`,
