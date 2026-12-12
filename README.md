@@ -13,14 +13,14 @@ See what is set up, how much of your usage is left and what this session cost, w
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/band-dark.png">
-  <img src="docs/band-light.png" alt="The Claudify band: GitHub, graphify and Ponytail dots on the left; the 5-hour and weekly limit meters, the share of the week this session used, and the mascot holding a bell on the right" width="900">
+  <img src="docs/band-light.png" alt="The Claudify band: GitHub, graphify and Ponytail dots on the left; the 5-hour and weekly limit meters, the share of the week this session used, and a golden bell on the right" width="900">
 </picture>
 
 </div>
 
 ## Why
 
-You ask Claude to start the app, commit or pull; you do not need buttons for that. What you do need is to see, without asking, whether the project is set up and how much of your limits is left. Claudify shows that and nothing else.
+You ask Claude to start the app, commit or pull; you do not need buttons for that. What you do need is to see, without asking, whether the project is set up and how much of your limits is left. Claudify shows that, and gives you something to do while you wait.
 
 ## What's in the band
 
@@ -36,17 +36,17 @@ You ask Claude to start the app, commit or pull; you do not need buttons for tha
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/band-look-dark.png">
-  <img src="docs/band-look-light.png" alt="The band when something needs a look: GitHub and graphify are yellow, the 5-hour limit is red at 92% and the weekly one amber at 74%, each with the time until it resets, and the mascot is asleep" width="900">
+  <img src="docs/band-look-light.png" alt="The band when something needs a look: GitHub and graphify are yellow, the 5-hour limit is red at 92% and the weekly one amber at 74%, each with the time until it resets, and the bell is asleep" width="900">
 </picture>
 
-### The mascot
+### The bell
 
 It chimes when a turn over 30 seconds ends, so you can look away. Click it to turn the sound on or off.
 
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/mascot-on.svg" alt="The mascot awake, holding a golden bell over its head" width="160"></td>
-    <td align="center"><img src="docs/mascot-off.svg" alt="The mascot asleep in a blue nightcap" width="160"></td>
+    <td align="center"><img src="docs/bell-on.svg" alt="A golden bell, ringing" width="128"></td>
+    <td align="center"><img src="docs/bell-off.svg" alt="A gray bell, asleep" width="128"></td>
   </tr>
   <tr>
     <td align="center"><b>Sound on</b></td>
@@ -54,7 +54,18 @@ It chimes when a turn over 30 seconds ends, so you can look away. Click it to tu
   </tr>
 </table>
 
-<sub>The pictures on this page are drawn from the band's own artwork, with example numbers.</sub>
+## A game for the wait
+
+The mascot stands on the band. Click it and it runs; every click after that is a jump.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/game-dark.png">
+  <img src="docs/game-light.png" alt="The mini game over the band: the mascot jumps over a bug, with a full usage limit and a flying bug ahead, and the best score and the score on the right" width="900">
+</picture>
+
+Jump over the **bugs** and the **limits** at 100%, and stay on the ground under the **flying bugs**. It gets faster as you go, and your best score is kept. The game is in Claude Desktop only, and stops while the window is not in front.
+
+<sub>The pictures on this page are drawn from the plugin's own artwork, with example numbers.</sub>
 
 ## The knowledge graph follows your work
 
@@ -106,10 +117,11 @@ Load your working copy with `claude --plugin-dir <path to the clone>`.
 | `hooks/register.tsx` | The plugin: hooks, state and the band |
 | `types/index.d.ts` | The plugin's state contract |
 | `scripts/graph_docs.py` | Merges the docs Claude read into the graphify graph, with no model |
-| `hooks/mascot.ts` | The mascot's two drawings |
-| `hooks/press.tsx` | The area over the mascot that takes the click |
+| `hooks/bell.ts` | The bell's two drawings |
+| `hooks/press.tsx` | The area over the bell that takes the click |
+| `hooks/game.tsx` | The mini game |
 | `sounds/done.wav` | The chime |
-| `tests/` | Tests for the band and the graph |
+| `tests/` | Tests for the band, the game and the graph |
 
 Issues and pull requests are welcome.
 

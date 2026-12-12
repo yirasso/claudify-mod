@@ -7,7 +7,7 @@
     {
       "name": "claudify",
       "source": "./",
-      "description": "One quiet row above the Claude Code prompt: whether GitHub, graphify and Ponytail are on, your usage limits, and a mascot that rings when a long turn ends. A knowledge graph follows your work by itself."
+      "description": "One quiet row above the Claude Code prompt: whether GitHub, graphify and Ponytail are on, your usage limits, and a bell that rings when a long turn ends, with a mini game over it for the wait. A knowledge graph follows your work by itself."
     }
   ]
 }

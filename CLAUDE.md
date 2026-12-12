@@ -1,6 +1,8 @@
 # Claudify plugin
 
-A Claude Code plugin (a "mod": function hooks, no MCP server) with one part: the **band above the prompt**, one row. On the left a dot for GitHub, graphify and Ponytail (green ● on, dim ○ off, yellow ● for work to commit, push or pull, or a graph out of date or without its rule); on the right the 5-hour and weekly limit meters (from 70% with the time until they reset), how much of the week this session used, and one button, the long-turn sound: the Flows mod's pixel crab, ringing a bell while it is on and asleep while it is off.
+A Claude Code plugin (a "mod": function hooks, no MCP server) with two parts: the **band above the prompt**, one row, and the **mini game** that floats over it. On the left a dot for GitHub, graphify and Ponytail (green ● on, dim ○ off, yellow ● for work to commit, push or pull, or a graph out of date or without its rule); on the right the 5-hour and weekly limit meters (from 70% with the time until they reset), how much of the week this session used, and one button, the long-turn sound: a pixel bell, ringing while it is on and gray and asleep while it is off.
+
+The game (0.14.0) is Chrome's dinosaur game with the mascot, a pixel crab, jumping over bugs and full usage limits. Tomás wants it **over the band, never inside its box**.
 
 **Nothing else goes in the band.** On 2026-12-12 (0.10.0) Tomás had every action button taken out (Start, Build, Install deps, Pull, Save Changes, Setup Project, Update Graph, VS Code), with the branch, the Types dot and the health line: people ask the AI for those now. The reason for a yellow dot, shown under the pointer in 0.11.0, went the same day at his request: no text on hover. So did the folder button (0.12.0).
 
@@ -17,7 +19,7 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 - **Every change ships.** After each change (the three checks below passing): bump `version`, commit, push to `main`, `claude plugin update claudify@claudify-mod` and `/reload-plugins`, so Tomás sees it in Claude straight away. No separate HTML mock-up: the UI is designed directly in `hooks/register.tsx`.
 - **Before finishing a change**, all three must pass:
   - `claude plugin validate .`
-  - `claude plugin test .` (16 tests, 2 files)
+  - `claude plugin test .` (18 tests, 3 files)
   - the typecheck: `npx -y -p typescript tsc -p tsconfig.json` (TypeScript is not installed in the repo, so plain `npx tsc` fails), against the API types in `.claude-plugin/types/`. That folder is generated and git-ignored; the plugin-authoring skill regenerates it.
 - **For the API, load the `plugin-authoring` skill** before touching the hooks: it has the full contract.
 
@@ -25,16 +27,17 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 
 - `hooks/hooks.json`: `{ "modules": ["./register.tsx"] }`.
 - `hooks/register.tsx`: every hook.
-  - **Events handled:** `session.start`, `turn.complete`, `ui.render` (`AbovePrompt`), `session.measure` (the limit meters), `session.end`, `command.run` (`/claudify off`, `/claudify`).
-  - **The band:** `bar`. On the desktop the meters and the mascot are `Svg` (`meterSvg`, `mascot.ts`); elsewhere, and through the hook's `.catch` on a Claude Code that refuses the drawn band, they are text.
+  - **Events handled:** `session.start`, `turn.complete`, `ui.render` (`AbovePrompt`, and `BesidePrompt` for the game), `ui.message` (the bell's click, the game's score), `session.measure` (the limit meters), `session.end`, `command.run` (`/claudify off`, `/claudify`).
+  - **The band:** `bar`. On the desktop the meters and the bell are `Svg` (`meterSvg`, `bell.ts`); elsewhere, and through the hook's `.catch` on a Claude Code that refuses the drawn band, they are text.
   - **The checks:** `readProject` (every 10 s, via `$.clock.every`, and after each turn); `fetchRemote` (every 30 s) so GitHub's dot knows what there is to pull.
   - **The graph, with no button:** `followTurn` (after a main-thread turn that changed code: the code graph, no model) and `followCommits` (a new HEAD: for a commit made here, by the reflog, graphify's post-commit hook, installed by `installGraphHook`, rebuilds the code, and the band waits at most a minute for graph.json before sending that commit's docs to Sonnet; for a pull, rebase or checkout, which run no hook, the band updates the code itself). Both run `updateGraph`, one at a time (`graphBusy`); a failure is a toast (`graphFailed`).
   - **Docs** (`.md`, `.mdx`, `.txt`, `.rst`) go to Sonnet 5.5 (medium effort) through `$.model.complete` (`addDocs`): their text in batches, with the graphify skill's own extraction spec (`~/.claude/skills/graphify/references/extraction-spec.md`). `scripts/graph_docs.py`, run with graphify's Python, merges the chunks into the graph in code. Docs left for later keep their date in `graphify-out/.claudify_docs_since`.
-- `types/index.d.ts`: the state contract (`PluginState`). The atoms are `project`, `limits`, `weekStart` (the weekly reading the session started from: «Session +N%» is the week minus it; a weekly reset or `/clear` starts it over), `notify` and `off`.
-- `hooks/mascot.ts`: the mascot's two drawings (`AWAKE`, `ASLEEP`), a finer cousin of the crab in Flows' `hooks/draw.ts`: 40 by 36 cells at one pixel each, at rest and (`hover`) 12% bigger. Tomás found the first one, on Flows' 30 by 28 grid, too plain (0.12.1): he wants it cute, with detail; and the bell big and centred, over its head (0.13.0).
-- `hooks/press.tsx`: the `Client` over the mascot that takes the click (`ui.message`), on the desktop. A `Button` there always gets the app's highlight under the pointer, and Tomás wants the mascot to grow instead.
-- `docs/`: the README's pictures, drawn from the band's own SVGs, not screenshots: the band (`band-*`) and the band with warnings (`band-look-*`), each for GitHub's dark and light themes, and the mascot (`mascot-on.svg`, `mascot-off.svg`, animated). Redraw them when the band or the mascot changes.
-- `tests/`: `band`, `graph`.
+- `types/index.d.ts`: the state contract (`PluginState`). The atoms are `project`, `limits`, `weekStart` (the weekly reading the session started from: «Session +N%» is the week minus it; a weekly reset or `/clear` starts it over), `notify`, `best` (the game's record, kept in `$.store`) and `off`.
+- `hooks/bell.ts`: the bell's two drawings (`ON`, `OFF`), 32 by 32 cells at one pixel each, at rest and (`hover`) 18% bigger. Until 0.14.0 the mascot held it.
+- `hooks/game.tsx`: the game, a `Client`. `step` and `click` are its rules, pure and tested; the sprites are letters turned into `Box` rectangles. Only the idle mascot can be clicked while nothing runs, so the chat under the strip stays usable.
+- `hooks/press.tsx`: the `Client` over the bell that takes the click (`ui.message`), on the desktop. A `Button` there always gets the app's highlight under the pointer, and Tomás wants the bell to grow instead.
+- `docs/`: the README's pictures, drawn from the band's own SVGs, not screenshots: the band (`band-*`) and the band with warnings (`band-look-*`), each for GitHub's dark and light themes, and the game (`game-*`), and the bell (`bell-on.svg`, `bell-off.svg`, animated). Redraw them when the band, the bell or the game changes.
+- `tests/`: `band`, `game`, `graph`.
 
 ## Behaviour
 
@@ -60,7 +63,10 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 - **A hover `display` on a `position: "absolute"` Box** is shown by the desktop app as a floating card, not in its place: move the Box with a hover `top` instead, in a keyed Box that clips (`overflow="hidden"`).
 - **A `Client` in an absolute Box** needs a `height` in cells: a percentage leaves its click area one line tall.
 
+- **To draw outside the band's box**, only `BesidePrompt` works: a cell of width 0 holding an absolute Box with `anchor="above"`. There the app allows `Box`, `Text` and `Client` alone (no `Svg`, no `hover`) and **never gives it the keys**, so the game jumps by click, not by the space bar. No prop gives the prompt's width: it is `floatColumns` less `maxColumns` on each side.
+
 **Test kit**
+- A `Client` starts with no width: call `ui.resize` first, and pass `in: '<key>'` to `find`/`findAll` to look inside it.
 - `on(...)` answers return `{ value: ... }`.
 - `process.run` gets `{ argv, init: { stdin } }`.
 - Register every `on()` before the first `$` call.

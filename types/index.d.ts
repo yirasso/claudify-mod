@@ -21,6 +21,8 @@ declare module 'claude-code' {
       weekStart: UsageLimit | null
       /** Whether a long turn's end plays the done sound (mirrored in the plugin's store, across sessions). */
       notify: boolean
+      /** The game's best score (mirrored in the plugin's store, across sessions). */
+      best: number
       /** Whether Claudify is off for this project (/claudify off; /claudify turns it on). */
       off: boolean
     }

@@ -1,17 +1,18 @@
 // The Claudify band above the prompt: whether GitHub, graphify and Ponytail are on, the 5-hour and weekly limits,
-// how much of the week this session used, and a mascot that turns the sound for long turns on and off.
+// how much of the week this session used, and a bell that turns the sound for long turns on and off.
 // Behind it, with no button, the knowledge graph follows the work.
 
 import { atom, read, update } from 'claude-code'
 import type { Elements, EngineInterface, Register } from 'claude-code'
 
 import type { ProjectChecks, UsageLimit } from '../types'
-import { ASLEEP, AWAKE, ROOM, SIZE } from './mascot'
+import { OFF, ON, ROOM, SIZE } from './bell'
 
 const project = atom({ plugin: 'claudify', key: 'project' } as const, { graphify: null, graphStale: false, graphRule: false, github: null, changed: 0, ahead: 0, behind: 0, ponytail: null, git: true })
 const limits = atom({ plugin: 'claudify', key: 'limits' } as const, [])
 const weekStart = atom({ plugin: 'claudify', key: 'weekStart' } as const, null)
 const notify = atom({ plugin: 'claudify', key: 'notify' } as const, true)
+const best = atom({ plugin: 'claudify', key: 'best' } as const, 0)
 const off = atom({ plugin: 'claudify', key: 'off' } as const, false)
 
 // ——— The knowledge graph, which follows the work by itself ———
@@ -342,7 +343,7 @@ type Desktop = Elements['desktop']
 
 /**
  * The band, one row: a dot for each check, a meter for each limit and the session's share of the week; at the end,
- * the sound: the mascot holds a bell while it is on and sleeps while it is off. `desktop` is the desktop's table; without it the
+ * the sound: the bell rings while it is on and sleeps, gray, while it is off. `desktop` is the desktop's table; without it the
  * meters and the button are text.
  */
 function bar($: EngineInterface, ui: Ui, desktop: Desktop | null, proj: ProjectChecks, usage: UsageLimit[], base: UsageLimit | null, notifyOn: boolean) {
@@ -369,7 +370,7 @@ function bar($: EngineInterface, ui: Ui, desktop: Desktop | null, proj: ProjectC
   const week = usage.find(x => x.kind === 'seven_day')
   const session = week && base && !(week.resetsAt && Date.parse(week.resetsAt) <= now) ? Math.max(0, week.percentUsed - base.percentUsed) : null
   const sound = notifyOn ? 'Sound on' : 'Sound off'
-  const mascot = notifyOn ? AWAKE : ASLEEP
+  const bell = notifyOn ? ON : OFF
   return (
     <Box flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={3} flexWrap="wrap">
       <Box flexDirection="row" alignItems="center" columnGap={2} flexWrap="wrap">
@@ -404,15 +405,15 @@ function bar($: EngineInterface, ui: Ui, desktop: Desktop | null, proj: ProjectC
           </Box>
         )}
         {desktop ? (
-          // Under the pointer the mascot at rest moves out of the Box, which clips it, and the bigger one moves in. Not by a
+          // Under the pointer the bell at rest moves out of the Box, which clips it, and the bigger one moves in. Not by a
           // hover `display`: the app shows what that reveals as a floating card.
           <desktop.Box key="notify" overflow="hidden">
             <desktop.Svg source={ROOM} alt={sound} {...SIZE} />
             <desktop.Box position="absolute" top={0} left={0} hover={{ top: -99 }}>
-              <desktop.Svg source={mascot.rest} alt={sound} {...SIZE} />
+              <desktop.Svg source={bell.rest} alt={sound} {...SIZE} />
             </desktop.Box>
             <desktop.Box position="absolute" top={-99} left={0} hover={{ top: 0 }}>
-              <desktop.Svg source={mascot.hover} alt={sound} {...SIZE} />
+              <desktop.Svg source={bell.hover} alt={sound} {...SIZE} />
             </desktop.Box>
             <desktop.Box position="absolute" top={0} left={0} right={0}>
               <desktop.Client key="notify:toggle" module="./press.tsx" props={null} width="100%" height={3} />
@@ -431,6 +432,8 @@ export const register: Register = on => {
     const started = await next(e)
     const notifyOn = await $.store.get('notify').catch(() => undefined)
     if (typeof notifyOn === 'boolean') await update($, notify, () => notifyOn)
+    const record = await $.store.get('best').catch(() => undefined)
+    if (typeof record === 'number') await update($, best, () => record)
     await readProject($)
     const usage = await $.session.usage().catch(() => null)
     if (usage) await setLimits($, usage.rateLimits)
@@ -463,9 +466,33 @@ export const register: Register = on => {
     return <Box flexDirection="column">{below}{bar($, ui, null, await read($, project), await read($, limits), await read($, weekStart), await read($, notify))}</Box>
   })
 
-  // A click on the drawn mascot (press.tsx).
+  // A click on the drawn bell (press.tsx).
   on('ui.message', { element: 'notify:toggle' }, async ($, e, next) => {
     if (e.data === 'press') await toggleNotify($)
+    return next(e)
+  })
+
+  // The game (game.tsx), over the band and out of its card: a cell beside the prompt that takes no room, and floats.
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    if (e.surface !== 'desktop' || e.props.floatRows < 6 || (await read($, off))) return next(e)
+    const { Box, Client } = $.ui.resolve(e)
+    // As wide as the prompt, which no prop says: the chat less the room on its two sides. Never wider than the prompt gets.
+    const columns = Math.min(98, e.props.floatColumns - 2 * e.props.maxColumns - 4)
+    if (columns < 40) return next(e)
+    return (
+      <Box width={0}>
+        <Box position="absolute" anchor="above" right={1.5}>
+          <Client key="game" module="./game.tsx" props={{ best: await read($, best) }} width={columns} height={6} />
+        </Box>
+      </Box>
+    )
+  })
+  on('ui.message', { element: 'game' }, async ($, e, next) => {
+    const score = (e.data as { score?: unknown } | null)?.score
+    if (typeof score === 'number' && Number.isInteger(score) && score > (await read($, best))) {
+      await update($, best, () => score)
+      await $.store.set('best', score).catch(() => undefined)
+    }
     return next(e)
   })
 

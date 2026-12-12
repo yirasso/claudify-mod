@@ -31,7 +31,7 @@ for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
     expect(line).toContain('● GitHub ○ graphify ● Ponytail')
     // From 70% a limit says how long until it resets.
     expect(line).toContain(surface === 'desktop' ? '5h 92% resets in 40m Week 40% Session +0%' : '5h ███████░ 92% resets in 40m Week ███░░░░░ 40% Session +0%')
-    // On the desktop the two limits are drawn, and the mascot: its room, at rest and bigger, under a clear area to click.
+    // On the desktop the two limits are drawn, and the bell: its room, at rest and bigger, under a clear area to click.
     if (surface === 'desktop') {
       expect((await ui.findAll({ type: 'Svg' })).length).toBe(5)
       expect((await ui.findAll({ type: 'Client' })).map(c => c.key)).toEqual(['notify:toggle'])
@@ -102,7 +102,7 @@ test('the band: the week this session used, started over by a weekly reset and b
   expect(await shown()).toContain('Session +0%')
 })
 
-test('the mascot turns the done sound for long turns on and off, and sleeps while it is off', async ($, on) => {
+test('the bell turns the done sound for long turns on and off, and sleeps while it is off', async ($, on) => {
   const ran: string[] = []
   on('fs.read', async () => ({ deny: 'ENOENT' }) as never)
   on('env.get', async (_$: unknown, e: { name: string }) => ({ value: e.name === 'OS' ? 'Windows_NT' : undefined }) as never)
