@@ -496,8 +496,8 @@ export const register: Register = on => {
     if (e.agentId !== undefined) return done
     // The main thread's turn only: the code it changed goes into the graph (a commit brings its docs).
     if (!(await read($, off))) void followCommits($).then(() => followTurn($)).catch(() => undefined)
-    // A turn over a minute long ends with the done sound, so the person can do something else meanwhile.
-    if (e.durationMs > 60_000 && (await read($, notify))) void playDone($).catch(() => undefined)
+    // A turn over 30 seconds ends with the done sound, so the person can do something else meanwhile.
+    if (e.durationMs > 30_000 && (await read($, notify))) void playDone($).catch(() => undefined)
     return done
   })
 }

@@ -41,7 +41,7 @@ You ask Claude to start the app, commit or pull; you do not need buttons for tha
 
 ### The mascot
 
-It chimes when a turn over a minute ends, so you can look away. Click it to turn the sound on or off.
+It chimes when a turn over 30 seconds ends, so you can look away. Click it to turn the sound on or off.
 
 <table align="center">
   <tr>

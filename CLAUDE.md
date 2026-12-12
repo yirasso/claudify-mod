@@ -38,7 +38,7 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 
 ## Behaviour
 
-- **A turn over a minute** ends with the done sound (`sounds/done.wav`, a chime generated for the band; PowerShell's SoundPlayer on Windows, `$.audio.play` elsewhere), unless the bell is off (`notify` atom, kept in `$.store`).
+- **A turn over 30 seconds** ends with the done sound (`sounds/done.wav`, a chime generated for the band; PowerShell's SoundPlayer on Windows, `$.audio.play` elsewhere), unless the bell is off (`notify` atom, kept in `$.store`).
 - **`/claudify off`** hides the band and stops the automatic work in that project; kept in `$.store` as `off:<folder>`; `/claudify` (no argument) turns it on. There is no `/claudify on`.
 - **The graph needs its rule** (`graphRule`): a graph Claude is not told to read goes unused. The graphify dot is green only with graph.json **and** a `## graphify` section in the project's CLAUDE.md; `graphify claude install` adds it.
 - **Commits and the band are always in English.**

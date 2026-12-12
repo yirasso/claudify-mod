@@ -126,7 +126,7 @@ test('the mascot turns the done sound for long turns on and off, and sleeps whil
   const ui = await $.ui.mount({ plugin: 'claudify', surface: 'desktop', component: 'AbovePrompt', props: { hasSurvey: false, isWorking: false } as never })
   await turn(20_000)
   expect(chimes()).toBe(0)
-  await turn(90_000)
+  await turn(40_000)
   expect(chimes()).toBe(1)
   const drawn = async () => ((await ui.findAll({ type: 'Svg' })).at(-1) as { props?: { source?: string } } | undefined)?.props?.source
   const awake = await drawn()
