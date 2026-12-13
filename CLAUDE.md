@@ -19,7 +19,7 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 - **Every change ships.** After each change (the three checks below passing): bump `version`, commit, push to `main`, `claude plugin update claudify@claudify-mod` and `/reload-plugins`, so Tomás sees it in Claude straight away. No separate HTML mock-up: the UI is designed directly in `hooks/register.tsx`.
 - **Before finishing a change**, all three must pass:
   - `claude plugin validate .`
-  - `claude plugin test .` (27 tests, 3 files)
+  - `claude plugin test .` (28 tests, 3 files)
   - the typecheck: `npx -y -p typescript tsc -p tsconfig.json` (TypeScript is not installed in the repo, so plain `npx tsc` fails), against the API types in `.claude-plugin/types/`. That folder is generated and git-ignored; the plugin-authoring skill regenerates it.
 - **For the API, load the `plugin-authoring` skill** before touching the hooks: it has the full contract.
 
@@ -27,8 +27,9 @@ The owner is Tomás. He talks in European Portuguese (never Brazilian); the plug
 
 - `hooks/hooks.json`: `{ "modules": ["./register.tsx"] }`.
 - `hooks/register.tsx`: every hook.
-  - **Events handled:** `session.start`, `turn.complete`, `ui.render` (`AbovePrompt`, and `BesidePrompt` for the game), `ui.message` (the bell's click, the game's score), `session.measure` (the limit meters), `session.end`, `command.run` (`/claudify off`, `/claudify`).
+  - **Events handled:** `session.start`, `turn.complete`, `ui.render` (`AbovePrompt`, `AbovePromptList` and, for the game, `BesidePrompt`), `ui.message` (the bell's click, the game's score), `session.measure` (the limit meters), `session.end`, `command.run` (`/claudify off`, `/claudify`).
   - **The band:** `bar`. On the desktop the meters and the bell are `Svg` (`meterSvg`, `bell.ts`); elsewhere, and through the hook's `.catch` on a Claude Code that refuses the drawn band, they are text.
+  - **Its place:** always above the other mods' rows (Ponytail's), as Tomás wants: each plugin draws its own row, and the app stacks them in the order the plugins loaded, so `AbovePromptList` puts Claudify's first (0.15.1).
   - **The checks:** `readProject` (every 10 s, via `$.clock.every`, and after each turn); `fetchRemote` (every 30 s) so GitHub's dot knows what there is to pull.
   - **The graph, with no button:** `followTurn` (after a main-thread turn that changed code: the code graph, no model) and `followCommits` (a new HEAD: for a commit made here, by the reflog, graphify's post-commit hook, installed by `installGraphHook`, rebuilds the code, and the band waits at most a minute for graph.json before sending that commit's docs to Sonnet; for a pull, rebase or checkout, which run no hook, the band updates the code itself). Both run `updateGraph`, one at a time (`graphBusy`); a failure is a toast (`graphFailed`).
   - **Docs** (`.md`, `.mdx`, `.txt`, `.rst`) go to Sonnet 5.5 (medium effort) through `$.model.complete` (`addDocs`): their text in batches, with the graphify skill's own extraction spec (`~/.claude/skills/graphify/references/extraction-spec.md`). `scripts/graph_docs.py`, run with graphify's Python, merges the chunks into the graph in code. Docs left for later keep their date in `graphify-out/.claudify_docs_since`, written before the wait for the hook and before Sonnet is asked, so a restart or a failure loses none. `followCommits` takes them up at its first look after a start and with any commit, never on the 10-second clock alone: a failing Sonnet is asked once per commit.

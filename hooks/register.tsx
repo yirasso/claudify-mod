@@ -517,21 +517,26 @@ export const register: Register = on => {
     return started
   })
 
-  // What the plugins beneath draw above the prompt (another mod's band) is kept, above the bar, so the bar stays
-  // against the prompt.
+  // Claudify's row goes on top of the other mods' rows, which otherwise stack in the order the plugins loaded.
+  on('ui.render', { component: 'AbovePromptList' }, ($, e, next) => {
+    const isOurs = (row: (typeof e.props.rows)[number]) => /^claudify(@|$)/.test(row.plugin)
+    return next({ ...e, props: { ...e.props, rows: [...e.props.rows.filter(isOurs), ...e.props.rows.filter(row => !isOurs(row))] } })
+  })
+
+  // What is beneath this plugin's own row is kept, under the bar.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey || (await read($, off))) return next(e)
     const below = await next(e).catch(() => null)
     const ui = $.ui.resolve(e)
     const { Box } = ui
     const desktop = e.surface === 'desktop' ? $.ui.resolve(e) : null
-    return <Box flexDirection="column">{below}{bar($, ui, desktop, await read($, project), await read($, limits), await read($, weekStart), await read($, notify))}</Box>
+    return <Box flexDirection="column">{bar($, ui, desktop, await read($, project), await read($, limits), await read($, weekStart), await read($, notify))}{below}</Box>
   }).catch(async ($, e, next) => {
     // A Claude Code that refuses the drawn band gets the band in text.
     const below = await next(e).catch(() => null)
     const ui = $.ui.resolve(e)
     const { Box } = ui
-    return <Box flexDirection="column">{below}{bar($, ui, null, await read($, project), await read($, limits), await read($, weekStart), await read($, notify))}</Box>
+    return <Box flexDirection="column">{bar($, ui, null, await read($, project), await read($, limits), await read($, weekStart), await read($, notify))}{below}</Box>
   })
 
   // A click on the drawn bell (press.tsx).
@@ -545,7 +550,7 @@ export const register: Register = on => {
     if (e.surface !== 'desktop' || e.props.floatRows < 6 || (await read($, off))) return next(e)
     const { Box, Client } = $.ui.resolve(e)
     // As wide as the prompt, which no prop says: the chat less the room on its two sides. Never wider than the prompt gets.
-    const columns = Math.min(98, e.props.floatColumns - 2 * e.props.maxColumns - 4)
+    const columns = Math.min(106, e.props.floatColumns - 2 * e.props.maxColumns - 4)
     if (columns < 40) return next(e)
     return (
       <Box width={0}>

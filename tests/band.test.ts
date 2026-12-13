@@ -185,3 +185,15 @@ test('the bell is still until the pointer is over it', async () => {
     expect(bell.hover).toContain('animation')
   }
 })
+
+test("Claudify's row is above the other mods', whatever order they loaded in", async ($, on) => {
+  const row = (plugin: string) => ({ plugin, tree: { type: 'Text', props: {}, children: [plugin] } })
+  const seen: string[][] = []
+  on('ui.render', { component: 'AbovePromptList' }, async (_$: unknown, e: { props: { rows: readonly { plugin: string }[] } }) => {
+    seen.push(e.props.rows.map(r => r.plugin))
+    return { type: 'Box', props: {}, children: [] } as never
+  })
+  for (const [i, plugins] of [['ponytail', 'other', 'claudify'], ['claudify', 'ponytail', 'other'], ['ponytail', 'other']].entries())
+    await $.ui.mount({ plugin: 'claudify', surface: 'desktop', component: 'AbovePromptList', requestId: `list:${i}`, props: { rows: plugins.map(row), hasSurvey: false, isWorking: false } as never })
+  expect(seen).toEqual([['claudify', 'ponytail', 'other'], ['claudify', 'ponytail', 'other'], ['ponytail', 'other']])
+})
