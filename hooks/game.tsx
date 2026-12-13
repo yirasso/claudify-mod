@@ -1,7 +1,11 @@
 import type { ClientModule } from 'claude-code'
+import {
+  BALL, BARRELS, BLINK, BONKED, CAMERA, CLAPPERS, CLAW, COLORS, CROSS, DOWN, FLAME, GUITAR, GUITAR_AT, HEAD, IDLE, LOUD, MALLET, MALLET_DOWN,
+  MOLE, MUTED, NOTES, PAN, PANCAKES, PLANE, PLAYING, POT, QUIET, RACKET, RIVAL, ROCKET, SINGING, type Sprite,
+} from './art'
 import { BEAT, END, HITS, PARTS, type Hit, type Scene } from './song'
 
-// The mini game over the band: one song (song.ts), and four small games that take turns along it, each played with a click
+// The mini game over the band: one song (song.ts), and ten small games that take turns along it, each played with a click
 // on the beat. It draws in a layer over the chat that takes Boxes and Text alone, and no keys, so the pixel art is Boxes.
 // Sizes below are in art pixels, about two on the screen: a character cell is 4 of them by 8.
 
@@ -16,77 +20,6 @@ const OVER_MS = 12_000
 const WAIT_MS = 4000
 /** From asking for a sound to hearing it, so that the drawing and the clicks go by what is heard. */
 const LAG_MS = 40
-
-const COLORS: Record<string, string> = {
-  c: '#D97757', l: '#EC9C7F', s: '#B8593C', p: '#F4A79B', k: '#2A1C18', w: '#FFFFFF',
-  r: '#E0544A', g: '#8f8d87', b: '#4a90e2', t: '#3F6DB5', n: '#8A5A33', y: '#F0B93A', u: '#8AB8F0', o: '#E8804A',
-}
-type Rect = { x: number; y: number; w: number; h: number; color: string }
-type Sprite = { w: number; h: number; rects: Rect[] }
-
-/** A drawing in letters (COLORS), as the fewest rectangles a simple sweep finds: each one is a Box in every frame. */
-function sprite(lines: readonly string[]): Sprite {
-  const w = Math.max(...lines.map(l => l.length))
-  const left = lines.map(l => [...l.padEnd(w, '.')])
-  const rects: Rect[] = []
-  left.forEach((line, y) =>
-    line.forEach((_, x) => {
-      const letter = left[y]![x]!
-      if (letter === '.') return
-      let rw = 1
-      while (left[y]![x + rw] === letter) rw++
-      let rh = 1
-      while (left[y + rh]?.slice(x, x + rw).every(c => c === letter)) rh++
-      for (let i = 0; i < rh; i++) left[y + i]!.fill('.', x, x + rw)
-      rects.push({ x, y, w: rw, h: rh, color: COLORS[letter]! })
-    }),
-  )
-  return { w, h: lines.length, rects }
-}
-
-const TOP = ['....cccccccccccccc....', '..cclllllllccccccccc..', '.cclllccccccccccccccs.']
-const EYES = ['ccllccccckkccccckkcccs', 'cclccccckwwkccckwwkccs', 'cccccccckwwkccckwwkccs', 'cccccccckkkkccckkkkccs', 'ccccccccckkccccckkcccs']
-const SHUT = ['ccllcccccccccccccccccs', 'cclccccccccccccccccccs', 'cccccccckcckccckcckccs', 'ccccccccckkccccckkcccs', 'cccccccccccccccccccccs']
-const HAPPY = ['ccllcccccccccccccccccs', 'cclcccccckkccccckkcccs', 'cccccccckcckccckcckccs', 'cccccccccccccccccccccs', 'cccccccccccccccccccccs']
-const HURT = ['ccllccckcckccckcckcccs', 'cclccccckkccccckkccccs', 'ccccccckcckccckcckcccs', 'cccccccccccccccccccccs', 'cccccccccccccccccccccs']
-const FACE = [
-  'cccccpppcccckcckcpppcs', 'cccccpppccccckkccpppcs', 'cccccccccccccccccccccs',
-  '.ccccccccccccccccccss.', '.ssssssssssssssssssss.', '...ssssssssssssssss...',
-]
-const LEGS = ['...ccc..ccc.ccc..ccc..', '...ccc..ccc.ccc..ccc..', '...ccc..ccc.ccc..ccc..', '...sss..sss.sss..sss..']
-const mascot = (eyes: readonly string[]): Sprite => sprite([...TOP, ...eyes, ...FACE, ...LEGS])
-const IDLE = mascot(EYES)
-const BLINK = mascot(SHUT)
-const PLAYING = mascot(HAPPY)
-const DOWN = mascot(HURT)
-/** The other side of the net: the same mascot in blue. */
-const RIVAL = sprite([...TOP, ...EYES, ...FACE, ...LEGS].map(l => l.replace(/c/g, 'b').replace(/l/g, 'u').replace(/s/g, 't')))
-/** Held across the mascot, from this far into it. */
-const GUITAR = sprite([
-  '.......................yy.', '......................yyyy', '....................nnyy..', '..................nnn.....', '..bbbb..bbb.....nnn.......', '.bbbbbbbbbbb..nnn.........',
-  '.bbwbbkkbbbbnnn...........', '.bbwbbkkbbbnn.............', '.bbwbbbbbbbt..............', '.bbbbbbbbbbt..............', '..ttt..tttt...............',
-])
-const GUITAR_AT = { x: 2, y: 7 }
-const CLAW = sprite(['lll', 'lls', 'ss.'])
-
-/** A note, its head's middle at 3 by 7, in each string's color. */
-const HEAD = { x: 3, y: 7 }
-const NOTES = ['#E0544A', '#E8804A', '#F0B93A', '#8DBB4E', '#4fae5b', '#3FA9A5', '#4a90e2', '#9B72D0'].map(color => {
-  COLORS.x = color
-  return sprite(['.....xx.', '.....xxx', '.....x.x', '.....x..', '.....x..', '.xxxxx..', 'xwwxxx..', 'xxxxxx..', '.xxxx...'])
-})
-const POT = sprite(['.nnnnn.', '..ooo..', '.ooooo.', 'ooooooo', 'ooooooo', 'ooooooo', '.ooooo.', '..nnn..'])
-const BALL = sprite(['.yy.', 'ywyy', 'yyyy', '.yy.'])
-const RACKET = sprite(['.rrr.', 'rwwwr', 'rwwwr', 'rwwwr', '.rrr.', '..n..', '..n..', '..n..'])
-const bird = (beak: readonly [string, string, string]): Sprite => sprite([
-  '.....yyyy...', '....yyyyyy..', beak[0] + 'ykyyyy..', beak[1] + 'yyyyyy..', beak[2] + 'yyyyyyy.', '....yyooyyyy', '....yyyooyy.', '.....yyyyy..', '......n.n...', '......n.n...',
-])
-const QUIET = bird(['....', '..oo', '....'])
-const SINGING = bird(['.oo.', '....', '.oo.'])
-const SPEAKER = ['...g', '..gg', 'gggg', 'gggg', 'gggg', '..gg', '...g']
-const join = (right: readonly string[]): Sprite => sprite(SPEAKER.map((line, y) => line + right[y]))
-const LOUD = join(['...g.', '.g..g', '..g.g', '..g.g', '..g.g', '.g..g', '...g.'])
-const MUTED = join(['.....', '.r..r', '..rr.', '..rr.', '..rr.', '.r..r', '.....'])
 
 /** How far from its time a click still counts, in ms. */
 const PERFECT = 65
@@ -139,8 +72,8 @@ export function verdict(marks: readonly Mark[]): string {
   return onTime > 0.9 ? 'Superb!' : onTime > 0.6 ? 'Not bad!' : 'Try again'
 }
 
-/** What the game tells the plugin: start the song, stop it, sound a click, keep a final score, or a click on the speaker. */
-export type GameMessage = { start: true } | { stop: true } | { sound: string } | { score: number } | { mute: true }
+/** What the game tells the plugin: start the song, sound a click, the score it ended or was closed with, or a click on the speaker. */
+export type GameMessage = { start: true } | { sound: string } | { score: number } | { mute: true }
 
 /** Each instance's timer and its pace; the state itself is plain data. */
 const timers = new WeakMap<object, { stop: () => void; ms: number }>()
@@ -151,8 +84,14 @@ const MASCOT_X = 5
 const RING = 44
 const SPEED = 0.13
 const digits = (n: number): string => String(n).padStart(6, '0')
-const WORDS: Record<Scene, string> = { guitar: 'Play!', punch: 'Punch!', tennis: 'Return!', echo: 'Listen, then repeat!' }
-const SOUND: Record<Scene, (hit: Hit) => string> = { guitar: hit => `${hit.pitch}`, punch: () => 'punch', tennis: () => 'ball', echo: hit => `${hit.pitch}` }
+const WORDS: Record<Scene, string> = {
+  guitar: 'Play!', punch: 'Punch!', tennis: 'Return!', echo: 'Listen, then repeat!',
+  jump: 'Jump!', bonk: 'Bonk!', photo: 'Snap!', clap: 'Clap fourth!', flip: 'Flip!', rocket: 'Three, two, one, launch!',
+}
+/** What a click on time sounds like: its note, or a file of sounds/notes. */
+const SOUND: Partial<Record<Scene, string>> = { punch: 'punch', tennis: 'ball', jump: 'jump', bonk: 'bonk', photo: 'snap', clap: 'clap', flip: 'flip', rocket: 'launch' }
+
+const soundOf = (hit: Hit): string => SOUND[hit.scene] ?? `${hit.pitch}`
 
 /** `startedAt` is when the last song asked for began, by the clock. */
 const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Game> = ({ best, muted, startedAt }, surface) => {
@@ -161,6 +100,10 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
 
   // The timer outlives this call, so it reads the song's start from the latest one.
   starts.set(surface, startedAt)
+  const close = (was: Game) => {
+    surface.post({ score: was.score })
+    surface.setState(START)
+  }
   let waited = 0
   const tick = () => {
     const was = surface.state ?? START
@@ -171,7 +114,7 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
       if (began !== was.before || t > WAIT_MS) surface.setState({ ...START, phase: 'run', since: (began !== was.before ? began : now) + LAG_MS })
     } else if (was.phase === 'run') {
       // The song does not wait, so a window left behind ends the game.
-      if (!surface.isWindowFocused) return surface.post({ stop: true }), surface.setState(START)
+      if (!surface.isWindowFocused) return close(was)
       const after = step(was, t)
       if (after.phase === 'over') surface.post({ score: after.score })
       surface.setState(after)
@@ -194,10 +137,11 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
     if (e.type !== 'down' || e.button !== 'left') return
     const was = surface.state ?? START
     const now = Date.now()
-    if (was.phase !== 'idle' && e.y < 2 && e.x >= surface.columns - 4) return surface.post({ mute: true })
+    if (was.phase !== 'idle' && e.y < 2 && e.x >= surface.columns - 4) return close(was)
+    if (was.phase !== 'idle' && e.y < 2 && e.x >= surface.columns - 8) return surface.post({ mute: true })
     if (was.phase === 'run') {
       const after = click(was, now - was.since)
-      if (after.streak) surface.post({ sound: SOUND[HITS[after.marks.length - 1]!.scene](HITS[after.marks.length - 1]!) })
+      if (after.streak) surface.post({ sound: soundOf(HITS[after.marks.length - 1]!) })
       surface.setState(after)
     } else if (was.phase === 'idle' || (was.phase === 'over' && now - was.since > 600)) {
       // At the end a click waits a moment, so that a late one does not start the next game.
@@ -332,6 +276,121 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
         </Box>
       )
     },
+    // Barrels roll at it, and a click as one arrives jumps over it.
+    jump: () => {
+      const x = middle - 60
+      const up = t - g.clicked < 360 ? 17 * Math.sin((Math.PI * (t - g.clicked)) / 360) : 0
+      return (
+        <Box>
+          {block(x - 60, GROUND - 1, wide - x + 60, 1, COLORS.g!)}
+          {told.filter(hit => t - hit.at < 700).map(({ i, at }) => draw(BARRELS[Math.floor(t / 110) % 2]!, x + 34 + (at - t) * 0.25, GROUND - 10, `barrel:${i}`))}
+          {draw(body, x, GROUND - 1 - IDLE.h - Math.max(up, sways), 'body')}
+        </Box>
+      )
+    },
+    // A mole comes up a beat before its click, each time from the next hole.
+    bonk: () => {
+      const hole = (i: number) => middle - 46 + (i % 3) * 62
+      // Two can be up at once: it stands by the one it just hit, then by the next one due.
+      const x = hole(acted ? g.marks.length - 1 : (told.find(hit => !hit.mark) ?? told[told.length - 1])?.i ?? 0)
+      return (
+        <Box>
+          {told.map(({ i, at, cue, mark }) => {
+            if (t - at > 300) return null
+            const hit = mark && mark !== 'Miss'
+            const up = t > at + GOOD ? 1 - (t - at - GOOD) / 160 : Math.min(1, (t - cue) / 110)
+            return hit ? draw(BONKED, hole(i), GROUND - 1 - BONKED.h, `mole:${i}`) : draw(MOLE, hole(i), GROUND - 1 - MOLE.h * up, `mole:${i}`)
+          })}
+          {[0, 1, 2].map(i => block(hole(i) - 4, GROUND - 2, 20, 2, COLORS.n!))}
+          {draw(body, x - 34, top, 'body')}
+          {acted ? draw(MALLET_DOWN, x - 5, GROUND - 14, 'mallet') : draw(MALLET, x - 16, top - 3, 'mallet')}
+        </Box>
+      )
+    },
+    // Planes cross the strip, and a click as one is in the frame takes its picture.
+    photo: () => (
+      <Box>
+        {told.map(({ i, at, mark }) => {
+          const gone = t - at
+          if (!mark || mark === 'Miss') return gone < 1200 && draw(PLANE, middle - 8 - gone * 0.2, 24, `plane:${i}`)
+          return gone < 320 && (
+            <Box key={`picture:${i}`}>
+              {block(middle - 14, 17, 28, 23, COLORS.a!)}
+              {block(middle - 12, 19, 24, 16, COLORS.u!)}
+              {draw(PLANE, middle - 8, 24, 'plane')}
+            </Box>
+          )
+        })}
+        {[[-19, 13], [14, 13], [-19, 43], [14, 43]].map(([x, y]) => block(middle + x!, y!, 5, 1, acted ? COLORS.y! : COLORS.g!))}
+        {[[-19, 14], [18, 14], [-19, 39], [18, 39]].map(([x, y]) => block(middle + x!, y!, 1, 4, acted ? COLORS.y! : COLORS.g!))}
+        {draw(body, middle - 62, top, 'body')}
+        {draw(CAMERA, middle - 45, top + (acted ? 7 : 8), 'camera')}
+      </Box>
+    ),
+    // Three clap, half a beat apart, and the fourth is the click.
+    clap: () => {
+      const now = told[told.length - 1]
+      return (
+        <Box>
+          {block(middle - 80, GROUND - 1, 156, 1, COLORS.g!)}
+          {[...CLAPPERS, body].map((who, i) => {
+            const x = middle - 72 + i * 40
+            const since = now ? t - now.cue - (i * BEAT) / 2 : -1
+            const claps = i < 3 ? since >= 0 && since < 170 : acted
+            return (
+              <Box key={`clap:${i}`}>
+                {draw(who, x, top - 1 - (claps ? 2 : 0), 'who')}
+                {draw(CLAW, x + (claps ? 8 : -2), top + (claps ? -6 : 9), 'left')}
+                {draw(CLAW, x + (claps ? 11 : 21), top + (claps ? -6 : 9), 'right')}
+              </Box>
+            )
+          })}
+        </Box>
+      )
+    },
+    // The pancake goes up, and a click as it lands in the pan tosses it again.
+    flip: () => {
+      const pan = middle - 8
+      const now = told[told.length - 1]
+      const past = now && told.find(hit => hit.i === now.i - 1)
+      const u = now ? Math.min(1, (t - now.cue) / (now.at - now.cue)) : 1
+      const high = now && now.at - now.cue > BEAT ? 25 : 17
+      const fell = [past, now].find(hit => hit?.mark === 'Miss' && t - hit.at < 600)
+      const level = GROUND - 12 - (acted ? 3 : 0)
+      return (
+        <Box>
+          {block(middle - 60, GROUND - 1, 120, 1, COLORS.g!)}
+          {draw(body, pan + 18, top, 'body')}
+          {draw(PAN, pan, level, 'pan')}
+          {draw(CLAW, pan + 18, level, 'claw')}
+          {fell && draw(PANCAKES[0]!, pan - 16, GROUND - 4, 'fell')}
+          {now && !(fell === now) && draw(PANCAKES[u < 1 ? Math.floor(u * 6) % 2 : 0]!, pan + 1, (u < 1 ? GROUND - 12 : level) - 3 - high * 4 * u * (1 - u), 'pancake')}
+        </Box>
+      )
+    },
+    // Three lights, a beat apart, and the click after them launches the rocket.
+    rocket: () => {
+      const now = told[told.length - 1]
+      const lit = now && t < now.at + BEAT / 2 ? Math.floor((t - now.cue) / BEAT) + 1 : 0
+      const flies = now?.mark && now.mark !== 'Miss'
+      const gone = now ? Math.max(0, t - now.at) : 0
+      const x = middle + 34
+      const y = GROUND - 3 - ROCKET.h - (flies ? gone * gone * 0.0004 : 0)
+      return (
+        <Box>
+          {block(middle - 90, GROUND - 1, 180, 1, COLORS.g!)}
+          {block(x - 4, GROUND - 3, 17, 2, COLORS.g!)}
+          {[0, 1, 2].map(i => block(middle - 22 + i * 12, 24, 8, 8, i < lit ? (lit > 3 ? COLORS.e! : COLORS.r!) : '#8f8d8755'))}
+          {now && y > -30 && draw(ROCKET, x, y, 'rocket')}
+          {flies && y > -30 && draw(FLAME, x + 1, y + ROCKET.h - 1, 'flame')}
+          {now?.mark === 'Miss' && [0, 1, 2].map(i => block(x - 6 + i * 8, GROUND - 8 - ((gone / 60 + i * 2) % 6), 5, 4, COLORS.g!))}
+          {draw(body, middle - 74, top - 1, 'body')}
+          {block(middle - 48, GROUND - 8, 9, 7, COLORS.n!)}
+          {block(middle - 46, GROUND - (acted ? 9 : 11), 5, acted ? 1 : 3, COLORS.r!)}
+          {draw(CLAW, middle - 50, GROUND - (acted ? 12 : 17), 'claw')}
+        </Box>
+      )
+    },
   }
 
   // A new game says what to do in a word, over its first two beats.
@@ -344,12 +403,13 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
           <Text bold={said === 'Perfect'} dimColor={said === 'Miss'}>{said}</Text>
         </Box>
       )}
-      <Box position="absolute" top={0} right={5}>
+      <Box position="absolute" top={0} right={8.5}>
         {running && g.streak > 1 && <Text>{`${g.streak} in a row${times(g.streak) > 1 ? `  x${times(g.streak)}` : ''}    `}</Text>}
         <Text dimColor>{`HI ${digits(Math.max(best, g.score))}  `}</Text>
         <Text>{digits(g.score)}</Text>
       </Box>
-      {draw(muted ? MUTED : LOUD, wide - 12, 1, 'speaker')}
+      {draw(muted ? MUTED : LOUD, wide - 27, 1, 'speaker')}
+      {draw(CROSS, wide - 11, 1, 'close')}
       {(word || g.phase === 'over') && (
         <Box position="absolute" top={word ? 0 : 3} left={0} right={0} justifyContent="center">
           <Box backgroundColor="clawd_background" paddingX={1}>

@@ -1,4 +1,4 @@
-// Writes sounds/song.wav, the game's backing track, and the sounds of its punches and its ball, from hooks/song.ts.
+// Writes sounds/song.wav, the game's backing track, and the sounds of its clicks, from hooks/song.ts.
 // Run with `node scripts/song.mjs` (Node 23.6 or later, and ffmpeg, which makes the song a quarter of its size).
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
@@ -40,10 +40,18 @@ const bass = (o, at, note, ms) => add(o, at, ms / 1000, 0.22, 4, () => midi(note
 const chord = (o, at, notes, ms, g = 0.05) => notes.forEach(n => add(o, at, ms / 1000, g, 5, () => midi(n), reed))
 const pock = (o, at, g, f = 620) => add(o, at, 0.12, g, 32, t => f + 300 * Math.exp(-t * 90), sine)
 const whoosh = (o, at) => add(o, at, 0.22, 0.13, 8, t => 420 + 1900 * t, sine)
+const clap = (o, at, g = 0.3) => [0, 11, 22].forEach(ms => add(o, at + ms, 0.12, g, ms < 22 ? 90 : 30, none, hiss()))
+const pop = (o, at, g) => add(o, at, 0.09, g, 20, t => 300 + 6000 * t, sine)
+const beep = (o, at, f) => add(o, at, 0.16, 0.16, 9, () => f, sine)
+/** A slide whistle, up and down while the pancake is in the air. */
+const slide = (o, at, ms) => add(o, at, ms / 1000, 0.07, 0, t => 500 + 2400 * (t / (ms / 1000)) * (1 - t / (ms / 1000)), sine)
 /** C major pentatonic, as sounds/notes, an octave up. */
 const SCALE = [72, 74, 76, 79, 81, 84, 86, 88]
 const bird = (o, at, pitch) => add(o, at, 0.22, 0.2, 9, t => midi(SCALE[pitch]) * (1 + 0.02 * Math.sin(TAU * 18 * t)), p => Math.sin(p) + Math.sin(2 * p) / 4)
 
+/** The band behind each game, and the games with a run of high notes over it. */
+const STYLE = { guitar: 'pop', punch: 'march', tennis: 'bounce', echo: 'still', jump: 'bounce', bonk: 'march', photo: 'pop', clap: 'still', flip: 'bounce', rocket: 'still' }
+const RUNS = new Set(['photo', 'flip', 'rocket'])
 /** C, G, A minor, F: a bar of four beats each. */
 const BARS = [[36, [60, 64, 67]], [43, [59, 62, 67]], [45, [60, 64, 69]], [41, [60, 65, 69]]]
 
@@ -54,47 +62,62 @@ for (const { scene, at, until } of PARTS) {
   for (let beat = 0; at + beat * BEAT < until; beat++) {
     const t = at + beat * BEAT
     const half = t + BEAT / 2
-    const [root, notes] = BARS[Math.floor(beat / 4) % 4]
+    const [root, notes] = BARS[(t / BEAT / 4 - 1) % 4 | 0]
     const bar = beat % 4
-    if (scene === 'guitar') {
+    const style = STYLE[scene]
+    if (RUNS.has(scene)) [t, half].forEach((when, i) => add(song, when, 0.2, 0.06, 12, () => midi(notes[(beat * 2 + i) % 3] + 24), sine))
+    if (style === 'pop') {
       if (bar % 2) snare(song, t); else kick(song, t)
       hat(song, t); hat(song, half)
       bass(song, t, root, 420)
       chord(song, half, notes, 200)
-    } else if (scene === 'punch') {
+    } else if (style === 'march') {
       // Four on the floor, with a bass that walks.
       kick(song, t); hat(song, half, 0.1)
       if (bar % 2) snare(song, t)
       bass(song, t, root, 200); bass(song, half, root + (bar === 3 ? 7 : 12), 200)
       if (bar === 0) chord(song, t, notes, 380, 0.07)
-    } else if (scene === 'tennis') {
+    } else if (style === 'bounce') {
       // A bounce: the bass on the beat, the chord off it.
       if (bar % 2 === 0) kick(song, t, 0.4)
       bass(song, t, bar % 2 ? root + 7 : root, 220)
       chord(song, half, notes.map(n => n + 12), 130)
       hat(song, half)
     } else {
-      // Little, so that the bird is heard; the snare leads into each answer.
+      // Little, so that the cues are heard.
       if (bar === 0) kick(song, t, 0.4)
       hat(song, t)
       if (bar === 0) { bass(song, t, root, 900); chord(song, t, notes, 900, 0.035) }
-      if (beat % 8 === 3) { snare(song, t, 0.16); snare(song, half, 0.16) }
+      // The snare leads into each answer to the bird.
+      if (scene === 'echo' && beat % 8 === 3) { snare(song, t, 0.16); snare(song, half, 0.16) }
     }
   }
 }
-for (const { scene, cue, pitch } of HITS) {
+for (const { scene, at, cue, pitch } of HITS) {
   if (scene === 'punch') whoosh(song, cue)
   else if (scene === 'tennis') pock(song, cue, 0.3, 480)
   else if (scene === 'echo') bird(song, cue, pitch)
+  else if (scene === 'jump') pock(song, cue, 0.25, 240)
+  else if (scene === 'bonk') pop(song, cue, 0.22)
+  else if (scene === 'photo') whoosh(song, at - BEAT)
+  else if (scene === 'clap') [0, 1, 2].forEach(i => clap(song, cue + (i * BEAT) / 2, 0.22))
+  else if (scene === 'flip') slide(song, cue, at - cue)
+  else if (scene === 'rocket') [0, 1, 2].forEach(i => beep(song, cue + i * BEAT, 660))
 }
 const last = PARTS.at(-1).until
 kick(song, last); crash(song, last, 0.2); bass(song, last, 36, 1800); chord(song, last, [60, 64, 67, 72], 1800, 0.07)
 
-const punch = new Float32Array(Math.round(0.2 * RATE))
-add(punch, 0, 0.2, 0.7, 16, t => 70 + 170 * Math.exp(-t * 40), sine)
-add(punch, 0, 0.07, 0.5, 45, none, hiss())
-const ball = new Float32Array(Math.round(0.13 * RATE))
-pock(ball, 0, 0.6, 760)
+/** The clicks: what each game's sounds like, and how long it lasts. The guitar and the bird use the notes. */
+const CLICKS = {
+  punch: [0.2, o => { add(o, 0, 0.2, 0.7, 16, t => 70 + 170 * Math.exp(-t * 40), sine); add(o, 0, 0.07, 0.5, 45, none, hiss()) }],
+  ball: [0.13, o => pock(o, 0, 0.6, 760)],
+  jump: [0.22, o => add(o, 0, 0.22, 0.45, 9, t => 260 + 2200 * t, sine)],
+  bonk: [0.2, o => { add(o, 0, 0.2, 0.6, 18, t => 190 + 240 * Math.exp(-t * 50), reed); add(o, 0, 0.03, 0.5, 80, none, hiss()) }],
+  snap: [0.16, o => { add(o, 0, 0.05, 0.8, 70, none, hiss()); add(o, 80, 0.07, 0.6, 60, none, hiss()) }],
+  clap: [0.18, o => clap(o, 0, 0.9)],
+  flip: [0.14, o => { add(o, 0, 0.14, 0.4, 22, () => 980, sine); add(o, 0, 0.1, 0.4, 35, none, hiss()) }],
+  launch: [0.9, o => { add(o, 0, 0.9, 0.7, 3, none, hiss()); add(o, 0, 0.9, 0.3, 3, t => 180 + 700 * t, sine) }],
+}
 
 function wav(samples) {
   const data = Buffer.alloc(44 + samples.length * 2)
@@ -106,8 +129,11 @@ function wav(samples) {
   samples.forEach((s, i) => data.writeInt16LE(Math.round(Math.tanh(s) * 32000), 44 + i * 2))
   return data
 }
-writeFileSync(join(SOUNDS, 'notes', 'punch.wav'), wav(punch))
-writeFileSync(join(SOUNDS, 'notes', 'ball.wav'), wav(ball))
+for (const [name, [seconds, make]] of Object.entries(CLICKS)) {
+  const out = new Float32Array(Math.round(seconds * RATE))
+  make(out)
+  writeFileSync(join(SOUNDS, 'notes', `${name}.wav`), wav(out))
+}
 const plain = join(mkdtempSync(join(tmpdir(), 'song-')), 'song.wav')
 writeFileSync(plain, wav(song))
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', plain, '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'adpcm_ms', join(SOUNDS, 'song.wav')])

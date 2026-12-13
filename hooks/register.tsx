@@ -593,8 +593,8 @@ export const register: Register = on => {
     } else if ('start' in said) void startSong($)
     else if ('sound' in said) {
       if (!(await read($, muted))) void playSound($, said.sound).catch(() => undefined)
-    } else if ('stop' in said) void closePlayers($)
-    else {
+    } else {
+      // The game ended, or was closed.
       void closePlayers($)
       if (said.score > (await read($, best))) {
         await update($, best, () => said.score)

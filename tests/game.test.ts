@@ -11,14 +11,14 @@ function play(until: number, late: number): Game {
 }
 
 test('the song: every click is inside its part, told of before it is due, and apart enough to be clicked', async () => {
-  expect([...new Set(PARTS.map(p => p.scene))].sort()).toEqual(['echo', 'guitar', 'punch', 'tennis'])
+  expect([...new Set(PARTS.map(p => p.scene))].sort()).toEqual(['bonk', 'clap', 'echo', 'flip', 'guitar', 'jump', 'photo', 'punch', 'rocket', 'tennis'])
   HITS.forEach((hit, i) => {
     const part = PARTS.find(p => p.scene === hit.scene && p.at <= hit.cue && hit.at <= p.until)
     expect(part).toBeTruthy()
     expect(hit.cue).toBeLessThan(hit.at)
     if (i) expect(hit.at - HITS[i - 1]!.at).toBeGreaterThanOrEqual(250)
   })
-  expect(END).toBe(60_000)
+  expect(END).toBe(106_000)
 })
 
 test('a click in time scores, more when it is on time and in a row; the song ends the game', async () => {
@@ -87,7 +87,10 @@ test('the game floats over the band, plays the song and the clicks, can be muted
   expect(await first.line()).toContain('HI 000012')
   expect([opened, told]).toEqual([2, ['song\n']])
   // Each of the games is drawn in its turn.
-  for (const [scene, word] of [['guitar', 'Play!'], ['tennis', 'Return!'], ['echo', 'Listen']] as const)
+  for (const [scene, word] of [
+    ['guitar', 'Play!'], ['tennis', 'Return!'], ['echo', 'Listen'], ['jump', 'Jump!'], ['bonk', 'Bonk!'],
+    ['photo', 'Snap!'], ['clap', 'Clap'], ['flip', 'Flip!'], ['rocket', 'launch'],
+  ] as const)
     expect(await (await begin(PARTS.find(p => p.scene === scene)!.at + 500)).line()).toContain(word)
 
   // The song's last click, on time, and then its end two seconds later.
@@ -101,11 +104,18 @@ test('the game floats over the band, plays the song and the clicks, can be muted
   expect(await last.line()).toContain('Try again')
   expect(stored['best:song']).toBe(100)
 
-  // The speaker, at the right, mutes the game, its song too, and is no click on the beat.
+  // The cross, at the right, closes the game: back to the mascot alone, with nothing left playing.
+  const jump = await begin(PARTS.find(p => p.scene === 'jump')!.at + 700)
+  const open = closed
+  await jump.ui.pointer({ type: 'down', x: 96, y: 0, button: 'left' })
+  await jump.ui.advance(40)
+  expect([await jump.line(), closed - open]).toEqual(['', 2])
+
+  // The speaker, beside it, mutes the game, its song too, and is no click on the beat.
   const punch = await begin(PARTS.find(p => p.scene === 'punch')!.at + 500)
   expect(await punch.line()).toContain('Punch!')
   const before = closed
-  await punch.ui.pointer({ type: 'down', x: 96, y: 0, button: 'left' })
+  await punch.ui.pointer({ type: 'down', x: 92, y: 0, button: 'left' })
   await punch.ui.advance(40)
   expect([stored.muted, closed - before]).toEqual([true, 2])
 })
