@@ -4,7 +4,7 @@ import {
   LOUD, MALLET, MOLE, MUTED, NOTES, PAN, PANCAKES, PLANE, PLAYING, POT, QUIET, RACKET, RIVAL, ROCKET, SINGING, STAMPED, STAMPER, STAR,
   type Sprite,
 } from './art'
-import { END, HITS, PARTS, type Hit, type Scene } from './song'
+import { SONGS, type Hit, type Scene } from './song'
 
 // The mini game over the band: one song (song.ts), and fifteen small games that take turns along it, each played with a click
 // on the beat. It draws in a layer over the chat that takes Boxes and Text alone, and no keys, so the pixel art is Boxes.
@@ -26,6 +26,11 @@ const LAG_MS = 40
 const PERFECT = 65
 const GOOD = 140
 
+/** A click this near one that was due teaches how late the person's clicks come; how much each one does, and the most it can come to. */
+const NEAR = 215
+const LEARN = 0.1
+const MOST_LATE = 250
+
 export type Mark = 'Perfect' | 'Good' | 'Miss'
 export type Game = {
   /** `wait` is after the click that starts a game, until its song does. */
@@ -36,7 +41,16 @@ export type Game = {
   /** In `wait`, the song before this one: the new one has begun once `startedAt` is another. */
   before: number
   blink: boolean
-  /** What became of each of the song's clicks (HITS) so far, in their order, and when the last one was settled. */
+  /** Which of SONGS it plays; the next game takes another. */
+  song: number
+  /**
+   * How late this person's clicks come, in ms, learned from them: the time a click takes to get here and the sound to be heard is
+   * each computer's own. What is judged is moved by it, never what is drawn, or the two would chase each other.
+   */
+  late: number
+  /** Whether Claude has been at work during the game: if so, the game says when it is done. */
+  worked: boolean
+  /** What became of each of the song's clicks so far, in their order, and when the last one was settled. */
   marks: readonly Mark[]
   marked: number
   /** The last click, on time or not. */
@@ -46,39 +60,47 @@ export type Game = {
   streak: number
 }
 
-export const START: Game = { phase: 'idle', since: 0, t: 0, before: 0, blink: false, marks: [], marked: -1e4, clicked: -1e4, score: 0, streak: 0 }
+export const START: Game = { phase: 'idle', since: 0, t: 0, before: 0, blink: false, song: 0, late: 0, worked: false, marks: [], marked: -1e4, clicked: -1e4, score: 0, streak: 0 }
 export const times = (streak: number): number => Math.min(4, 1 + Math.floor(streak / 10))
 
 /** A run `t` ms into the song: the clicks left to pass are missed, and it ends with the song. */
 export function step(g: Game, t: number): Game {
   const marks = [...g.marks]
-  while (marks.length < HITS.length && HITS[marks.length]!.at < t - GOOD) marks.push('Miss')
+  const { hits, end } = SONGS[g.song]!
+  while (marks.length < hits.length && hits[marks.length]!.at < t - g.late - GOOD) marks.push('Miss')
   const after: Game = marks.length > g.marks.length ? { ...g, t, marks, marked: t, streak: 0 } : { ...g, t }
-  return t < END ? after : { ...after, phase: 'over', since: g.since + t, t: 0 }
+  return t < end ? after : { ...after, phase: 'over', since: g.since + t, t: 0 }
 }
 
 /** A click `t` ms into the song: it takes the one that is due. With none near, the streak alone is lost. */
 export function click(before: Game, t: number): Game {
-  const g = { ...step(before, t), clicked: t }
-  const due = HITS[g.marks.length]
-  const off = due ? Math.abs(due.at - t) : Infinity
+  const { hits } = SONGS[before.song]!
+  // It learns from a click too far off to count as well, or a long delay would never be found.
+  const errors = hits.map(hit => t - before.late - hit.at)
+  const error = errors.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a))
+  const late = Math.abs(error) < NEAR ? Math.max(-MOST_LATE, Math.min(MOST_LATE, before.late + error * LEARN)) : before.late
+  const g = { ...step(before, t), clicked: t, late }
+  const due = hits[g.marks.length]
+  const off = due ? Math.abs(due.at - (t - before.late)) : Infinity
   if (g.phase !== 'run' || off > GOOD) return { ...g, streak: 0 }
   const streak = g.streak + 1
   return { ...g, streak, score: g.score + (off <= PERFECT ? 100 : 50) * times(streak), marks: [...g.marks, off <= PERFECT ? 'Perfect' : 'Good'], marked: t }
 }
 
 /** The word at the end, by how much of the song was on time. */
-export function verdict(marks: readonly Mark[]): string {
-  const onTime = marks.filter(m => m !== 'Miss').length / HITS.length
+export function verdict(g: Game): string {
+  const onTime = g.marks.filter(m => m !== 'Miss').length / SONGS[g.song]!.hits.length
   return onTime > 0.9 ? 'Superb!' : onTime > 0.6 ? 'Not bad!' : 'Try again'
 }
 
-/** What the game tells the plugin: start the song, sound a click, the score it ended or was closed with, or a click on the speaker. */
-export type GameMessage = { start: true } | { sound: string } | { score: number } | { mute: true }
+/** What the game tells the plugin: start a song, sound a click, the score it ended or was closed with and how late the clicks came, or a click on the speaker. */
+export type GameMessage = { start: number } | { sound: string } | { score: number; late: number } | { mute: true }
 
 /** Each instance's timer and its pace; the state itself is plain data. */
 const timers = new WeakMap<object, { stop: () => void; ms: number }>()
-const starts = new WeakMap<object, number>()
+/** Each instance's latest props, for its timer, which outlives the call that started it. */
+type Props = { best: number; muted: boolean; startedAt: number; late: number; isWorking: boolean }
+const latest = new WeakMap<object, Props>()
 
 const MASCOT_X = 5
 /** The ring's middle, and how far the notes come in a beat. */
@@ -98,16 +120,16 @@ const SOUND: Partial<Record<Scene, string>> = {
 
 const soundOf = (hit: Hit): string => SOUND[hit.scene] ?? `${hit.pitch}`
 
-/** `startedAt` is when the last song asked for began, by the clock. */
-const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Game> = ({ best, muted, startedAt }, surface) => {
+/** `startedAt` is when the last song asked for began, by the clock; `late`, how late the clicks came in the games before. */
+const Play: ClientModule<Props, Game> = (props, surface) => {
+  const { best, muted, isWorking } = props
   const { Box, Text } = surface.elements
   const g = surface.state ?? START
 
-  // The timer outlives this call, so it reads the song's start from the latest one.
-  starts.set(surface, startedAt)
+  latest.set(surface, props)
   const close = (was: Game) => {
-    surface.post({ score: was.score })
-    surface.setState(START)
+    surface.post({ score: was.score, late: was.late })
+    surface.setState({ ...START, song: was.song })
   }
   let waited = 0
   const tick = () => {
@@ -115,16 +137,16 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
     const now = Date.now()
     const t = now - was.since
     if (was.phase === 'wait') {
-      const began = starts.get(surface) ?? 0
-      if (began !== was.before || t > WAIT_MS) surface.setState({ ...START, phase: 'run', since: (began !== was.before ? began : now) + LAG_MS })
+      const { startedAt: began, late } = latest.get(surface)!
+      if (began !== was.before || t > WAIT_MS) surface.setState({ ...START, phase: 'run', song: was.song, worked: was.worked, late, since: (began !== was.before ? began : now) + LAG_MS })
     } else if (was.phase === 'run') {
       // The song does not wait, so a window left behind ends the game.
       if (!surface.isWindowFocused) return close(was)
-      const after = step(was, t)
-      if (after.phase === 'over') surface.post({ score: after.score })
+      const after = { ...step(was, t), worked: was.worked || latest.get(surface)!.isWorking }
+      if (after.phase === 'over') surface.post({ score: after.score, late: after.late })
       surface.setState(after)
     } else if (was.phase === 'over') {
-      if (t > OVER_MS) surface.setState(START)
+      if (t > OVER_MS) surface.setState({ ...START, song: was.song })
     } else if (surface.isWindowFocused) {
       // Waiting: it blinks every 4 seconds or so, and nothing is drawn again in between.
       const blink = !surface.isMotionReduced && ++waited % 20 === 0
@@ -146,12 +168,14 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
     if (was.phase !== 'idle' && e.y < 2 && e.x >= surface.columns - 8) return surface.post({ mute: true })
     if (was.phase === 'run') {
       const after = click(was, now - was.since)
-      if (after.streak) surface.post({ sound: soundOf(HITS[after.marks.length - 1]!) })
+      if (after.streak) surface.post({ sound: soundOf(SONGS[after.song]!.hits[after.marks.length - 1]!) })
       surface.setState(after)
     } else if (was.phase === 'idle' || (was.phase === 'over' && now - was.since > 600)) {
       // At the end a click waits a moment, so that a late one does not start the next game.
-      surface.post({ start: true })
-      surface.setState({ ...START, phase: 'wait', since: now, before: starts.get(surface) ?? 0 })
+      // Any of the songs but the last one.
+      const song = (was.song + 1 + Math.floor(Math.random() * (SONGS.length - 1))) % SONGS.length
+      surface.post({ start: song })
+      surface.setState({ ...START, phase: 'wait', song, late: latest.get(surface)!.late, worked: latest.get(surface)!.isWorking, since: now, before: latest.get(surface)!.startedAt })
     }
   })
 
@@ -169,16 +193,17 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
   const running = g.phase === 'run'
   const wide = surface.columns * CELL.x
   const middle = Math.round(wide / 2)
-  const part = PARTS.findLast(p => p.at <= t) ?? PARTS[0]!
+  const { parts, hits } = SONGS[g.song]!
+  const part = parts.findLast(p => p.at <= t) ?? parts[0]!
   const last = g.marks[g.marks.length - 1]
   const said = running && t - g.marked < 450 ? last : undefined
   const acted = running && t - g.clicked < 160
   const { beat } = part
   const sways = running && !surface.isMotionReduced && Math.abs(t - part.at) % beat < beat / 2 ? 1 : 0
   const top = GROUND - IDLE.h - sways
-  const body = said === 'Miss' ? DOWN : said ? PLAYING : g.phase === 'over' ? (verdict(g.marks) === 'Try again' ? DOWN : PLAYING) : g.blink ? BLINK : IDLE
+  const body = said === 'Miss' ? DOWN : said ? PLAYING : g.phase === 'over' ? (verdict(g) === 'Try again' ? DOWN : PLAYING) : g.blink ? BLINK : IDLE
   /** The clicks of this part that the player has been told of, each with what became of it. */
-  const told = HITS.map((hit, i) => ({ ...hit, i, mark: g.marks[i] })).filter(hit => hit.at >= part.at && hit.at <= part.until && hit.scene === part.scene && hit.cue <= t)
+  const told = hits.map((hit, i) => ({ ...hit, i, mark: g.marks[i] })).filter(hit => hit.at >= part.at && hit.at <= part.until && hit.scene === part.scene && hit.cue <= t)
 
   const guitarist = (
     <Box key="mascot">
@@ -202,7 +227,7 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
           {block(RING + 5, 13, 1, 34, color)}
           {block(RING - 5, 12, 10, 1, color)}
           {block(RING - 5, 47, 10, 1, color)}
-          {HITS.map((hit, i) => {
+          {hits.map((hit, i) => {
             const x = RING + ((hit.at - t) / beat) * PER_BEAT
             return hit.at >= part.at && hit.at <= part.until && i >= g.marks.length && x < wide && draw(NOTES[hit.pitch]!, x - HEAD.x, 42 - hit.pitch * 3 - HEAD.y, `note:${i}`)
           })}
@@ -235,7 +260,7 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
     tennis: () => {
       const [mine, theirs] = [middle - 78, middle + 78]
       const ball = told[told.length - 1]
-      const next = ball && HITS[ball.i + 1]
+      const next = ball && hits[ball.i + 1]
       let at: { x: number; y: number } | null = null
       if (ball) {
         const back = ball.mark && ball.mark !== 'Miss'
@@ -492,7 +517,7 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
   }
 
   // A new game says what to do in a word, over its first two beats.
-  const word = g.phase === 'wait' || (running && t < PARTS[0]!.at) ? 'Get ready' : running && t - part.at < 2 * beat ? WORDS[part.scene] : null
+  const word = g.phase === 'wait' || (running && t < parts[0]!.at) ? 'Get ready' : running && t - part.at < 2 * beat ? WORDS[part.scene] : null
   return (
     <Box width="100%" height={ROWS} overflow="hidden" backgroundColor="userMessageBackground">
       {running ? scenes[part.scene]() : guitarist}
@@ -501,8 +526,14 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
           <Text bold={said === 'Perfect'} dimColor={said === 'Miss'}>{said}</Text>
         </Box>
       )}
+      {g.worked && !isWorking && (
+        <Box position="absolute" top={0} left={10}>
+          <Text color={COLORS.e}>● </Text>
+          <Text bold>Claude is done</Text>
+        </Box>
+      )}
       <Box position="absolute" top={0} right={8.5}>
-        {running && g.streak > 1 && <Text>{`${g.streak} in a row${times(g.streak) > 1 ? `  x${times(g.streak)}` : ''}    `}</Text>}
+        {running && !word && g.streak > 1 && <Text>{`${g.streak} in a row${times(g.streak) > 1 ? `  x${times(g.streak)}` : ''}    `}</Text>}
         <Text dimColor>{`HI ${digits(Math.max(best, g.score))}  `}</Text>
         <Text>{digits(g.score)}</Text>
       </Box>
@@ -511,7 +542,7 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
       {(word || g.phase === 'over') && (
         <Box position="absolute" top={word ? 0 : 3} left={0} right={0} justifyContent="center">
           <Box backgroundColor="userMessageBackground" paddingX={1}>
-            <Text bold>{word ?? verdict(g.marks)}</Text>
+            <Text bold>{word ?? verdict(g)}</Text>
             {!word && <Text dimColor>{'  click to play again'}</Text>}
           </Box>
         </Box>

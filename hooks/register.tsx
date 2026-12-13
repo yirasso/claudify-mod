@@ -15,6 +15,7 @@ const weekStart = atom({ plugin: 'claudify', key: 'weekStart' } as const, null)
 const notify = atom({ plugin: 'claudify', key: 'notify' } as const, true)
 const best = atom({ plugin: 'claudify', key: 'best' } as const, 0)
 const songAt = atom({ plugin: 'claudify', key: 'songAt' } as const, 0)
+const late = atom({ plugin: 'claudify', key: 'late' } as const, 0)
 const muted = atom({ plugin: 'claudify', key: 'muted' } as const, false)
 const off = atom({ plugin: 'claudify', key: 'off' } as const, false)
 
@@ -347,7 +348,7 @@ async function openPlayer($: EngineInterface, folder: string) {
   return (await $.process.open({ argv: ['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', script] })).token
 }
 function openPlayers($: EngineInterface): Players {
-  return (players ??= { song: openPlayer($, 'sounds').catch(() => null), clicks: openPlayer($, 'sounds/notes').catch(() => null), stop: new AbortController() })
+  return (players ??= { song: openPlayer($, 'sounds/songs').catch(() => null), clicks: openPlayer($, 'sounds/notes').catch(() => null), stop: new AbortController() })
 }
 async function closePlayers($: EngineInterface): Promise<void> {
   const closing = players
@@ -356,15 +357,15 @@ async function closePlayers($: EngineInterface): Promise<void> {
   for (const token of [await closing?.song, await closing?.clicks]) if (token) await $.process.close({ token }).catch(() => undefined)
 }
 /** Starts the song, unless the game is muted, and tells the game when: it keeps its time by the song's. */
-async function startSong($: EngineInterface): Promise<void> {
+async function startSong($: EngineInterface, song: number): Promise<void> {
   await closePlayers($)
   if (!(await read($, muted))) {
-    const { song, stop } = openPlayers($)
-    const token = await song
+    const opened = openPlayers($)
+    const token = await opened.song
     if (token) {
-      await $.process.send({ token, text: 'song\n' }).catch(() => undefined)
+      await $.process.send({ token, text: `${song}\n` }).catch(() => undefined)
       await $.process.read({ token }).catch(() => undefined)
-    } else void $.audio.play({ asset: 'sounds/song.wav' }, { signal: stop.signal }).catch(() => undefined)
+    } else void $.audio.play({ asset: `sounds/songs/${song}.wav` }, { signal: opened.stop.signal }).catch(() => undefined)
   }
   const now = await $.clock.now()
   await update($, songAt, () => now)
@@ -517,6 +518,8 @@ export const register: Register = on => {
     if (typeof notifyOn === 'boolean') await update($, notify, () => notifyOn)
     const record = await $.store.get('best:song').catch(() => undefined)
     if (typeof record === 'number') await update($, best, () => record)
+    const wasLate = await $.store.get('late').catch(() => undefined)
+    if (typeof wasLate === 'number') await update($, late, () => wasLate)
     const isMuted = await $.store.get('muted').catch(() => undefined)
     if (typeof isMuted === 'boolean') await update($, muted, () => isMuted)
     await readProject($)
@@ -577,7 +580,7 @@ export const register: Register = on => {
     return (
       <Box width={0}>
         <Box position="absolute" anchor="above" right={1.5}>
-          <Client key="game" module="./game.tsx" props={{ best: await read($, best), muted: await read($, muted), startedAt: await read($, songAt) }} width={columns} height={6} />
+          <Client key="game" module="./game.tsx" props={{ best: await read($, best), muted: await read($, muted), startedAt: await read($, songAt), late: await read($, late), isWorking: e.props.isWorking }} width={columns} height={6} />
         </Box>
       </Box>
     )
@@ -590,12 +593,14 @@ export const register: Register = on => {
       await $.store.set('muted', now).catch(() => undefined)
       // The song cannot be taken up halfway: back on, it plays from the next game.
       if (now) void closePlayers($)
-    } else if ('start' in said) void startSong($)
+    } else if ('start' in said) void startSong($, said.start)
     else if ('sound' in said) {
       if (!(await read($, muted))) void playSound($, said.sound).catch(() => undefined)
     } else {
       // The game ended, or was closed.
       void closePlayers($)
+      await update($, late, () => said.late)
+      await $.store.set('late', said.late).catch(() => undefined)
       if (said.score > (await read($, best))) {
         await update($, best, () => said.score)
         await $.store.set('best:song', said.score).catch(() => undefined)

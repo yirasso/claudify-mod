@@ -80,7 +80,9 @@ The mascot stands on the band. Click it and a song starts, with fifteen small ga
 </picture>
 
 - **On time is worth more:** 100 for a *Perfect*, 50 for a *Good*, and up to four times that the more you get in a row.
-- **The song always plays to the end**, whatever you miss, and then says how you did. It lasts two minutes, and each game comes twice. They are all as hard as each other, and the song makes them harder as it goes: the beat quickens and there is more to click.
+- **The song always plays to the end**, whatever you miss, and then says how you did. It lasts two minutes, and each game comes twice. There are five songs, each with the games in another order, and never the same one twice in a row. They are all as hard as each other, and the song makes them harder as it goes: the beat quickens and there is more to click.
+- **It adjusts to you:** sound takes longer to reach you on some computers, above all with Bluetooth headphones. The game learns how late or early your clicks come and judges by that, and it remembers it for the next game.
+- **Claude is done:** if Claude finishes while you play, the game says so at the top, and the song goes on.
 - **Sound:** the speaker on the right mutes the game, and it stays muted until you click it again. Muted, it can still be played by eye.
 - **Closing it:** the cross beside the speaker closes the game at any time, and a best score still counts.
 
@@ -142,9 +144,9 @@ Load your working copy with `claude --plugin-dir <path to the clone>`.
 | `hooks/press.tsx` | The area over the bell that takes the click |
 | `hooks/game.tsx` | The mini games |
 | `hooks/art.ts` | Their pixel art |
-| `hooks/song.ts` | The song as data: which game is on, and when each click is due |
-| `sounds/` | The chime, the game's song and its notes |
-| `scripts/song.mjs` | Writes the song's sound from `hooks/song.ts` |
+| `hooks/song.ts` | The songs as data: which game is on, and when each click is due |
+| `sounds/` | The chime, the game's songs and its notes |
+| `scripts/song.mjs` | Writes the songs' sound from `hooks/song.ts` |
 | `tests/` | Tests for the band, the game and the graph |
 
 Issues and pull requests are welcome.
