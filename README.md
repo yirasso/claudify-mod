@@ -56,18 +56,23 @@ It chimes when a turn over 30 seconds ends, so you can look away. Click it to tu
 
 ## A game for the wait
 
-The mascot stands on the band with its guitar. Click it and the notes start coming: click again as each one crosses the ring, and it plays it.
+The mascot stands on the band with its guitar. Click it and a one-minute song starts, with four small games that take turns along it. Each is played with one click, on the beat:
+
+- **Play:** notes come along the strings; click as each one crosses the ring.
+- **Punch:** pots are thrown at the mascot; click as each one arrives.
+- **Return:** the ball comes over the net; click to send it back.
+- **Repeat:** the bird sings; click the same beats after it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/game-dark.png">
-  <img src="docs/game-light.png" alt="The mini game over the band: the mascot plays the guitar while colored notes come along the strings towards a ring, with five lives on the left and the streak, the best score, the score and the mute button on the right" width="900">
+  <img src="docs/game-light.png" alt="The four games over the band: the mascot plays notes that come along the strings, punches pots, plays tennis against a blue mascot, and repeats what a bird sings, with the streak, the best score, the score and the mute button on the right" width="900">
 </picture>
 
-- **On time is worth more:** 100 for a *Perfect*, 50 for a *Good*, and up to four times that the more you play in a row.
-- **Five lives:** a note you let pass costs one, and 20 in a row gives one back. The tune gets faster as you go.
-- **Sound:** you hear the notes you play. The speaker on the right mutes the game, and it stays muted until you click it again.
+- **On time is worth more:** 100 for a *Perfect*, 50 for a *Good*, and up to four times that the more you get in a row.
+- **The song always plays to the end**, whatever you miss, and then says how you did. Its second half changes game twice as fast.
+- **Sound:** the speaker on the right mutes the game, and it stays muted until you click it again. Muted, it can still be played by eye.
 
-Your best score is kept. The game is in Claude Desktop only, and stops while the window is not in front.
+Your best score is kept. The game is in Claude Desktop only, and ends if you leave the window.
 
 <sub>The pictures on this page are drawn from the plugin's own artwork, with example numbers.</sub>
 
@@ -123,8 +128,10 @@ Load your working copy with `claude --plugin-dir <path to the clone>`.
 | `scripts/graph_docs.py` | Merges the docs Claude read into the graphify graph, with no model |
 | `hooks/bell.ts` | The bell's two drawings |
 | `hooks/press.tsx` | The area over the bell that takes the click |
-| `hooks/game.tsx` | The mini game |
-| `sounds/` | The chime, and the game's notes |
+| `hooks/game.tsx` | The mini games |
+| `hooks/song.ts` | The song as data: which game is on, and when each click is due |
+| `sounds/` | The chime, the game's song and its notes |
+| `scripts/song.mjs` | Writes the song's sound from `hooks/song.ts` |
 | `tests/` | Tests for the band, the game and the graph |
 
 Issues and pull requests are welcome.

@@ -25,6 +25,8 @@ declare module 'claude-code' {
       best: number
       /** Whether the game plays no sound (mirrored in the plugin's store, across sessions). */
       muted: boolean
+      /** When the game's song last began, by the clock. */
+      songAt: number
       /** Whether Claudify is off for this project (/claudify off; /claudify turns it on). */
       off: boolean
     }

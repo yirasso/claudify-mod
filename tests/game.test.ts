@@ -1,43 +1,49 @@
 import { expect, test } from 'claude-code/testing'
-import { START, click, step, type Game } from '../hooks/game'
+import { START, click, step, verdict, type Game } from '../hooks/game'
+import { END, HITS, PARTS } from '../hooks/song'
 
-/** Plays until `until`, clicking each note `late` ms after its time. */
-function play(g: Game, until: number, late: number): Game {
-  while (g.phase === 'run' && g.t < until) {
-    g = step(g, 20, 392)
-    if (g.notes[0] && g.t >= g.notes[0].at + late) g = click(g)
-  }
-  return g
+const RUN: Game = { ...START, phase: 'run' }
+/** Plays until `until`, clicking each of the song's clicks `late` ms after its time. */
+function play(until: number, late: number): Game {
+  let g = RUN
+  for (const hit of HITS) if (hit.at + late < until) g = click(step(g, hit.at + late - 20), hit.at + late)
+  return step(g, until)
 }
 
-test('a note clicked in time scores, more when it is on time and in a row; one left to pass costs a life', async () => {
-  const run = click(START)
-  expect(run.phase).toBe('run')
-  // Every note on time, for four minutes: none is missed, however fast it gets.
-  const good = play(run, 240_000, 0)
-  expect(good.phase).toBe('run')
-  expect(good.lives).toBe(5)
-  expect(good.streak).toBe(good.hits)
-  expect(good.hits).toBeGreaterThan(300)
-  // The first nine are worth 100 each, and from the tenth in a row twice that.
-  expect(play(run, 9000, 0).score).toBe(100 * Math.min(9, play(run, 9000, 0).hits) + 200 * Math.max(0, play(run, 9000, 0).hits - 9))
-  // Late, but near enough: half.
-  const late = play(run, 2400, 100)
-  expect([late.hits, late.score, late.said?.text]).toEqual([1, 50, 'Good'])
-  // A click with no note near loses the streak and nothing else.
-  const stray = click({ ...good, notes: [] })
-  expect([stray.streak, stray.lives, stray.score]).toEqual([0, good.lives, good.score])
-
-  // Left alone, five notes pass and it ends; clicks then wait a moment, so that a late one does not start the next game.
-  let alone = run
-  for (let i = 0; i < 2000 && alone.phase === 'run'; i++) alone = step(alone, 20, 392)
-  expect([alone.phase, alone.lives, alone.score]).toEqual(['over', 0, 0])
-  expect(click(alone)).toBe(alone)
-  expect(click({ ...alone, t: 700 }).phase).toBe('run')
+test('the song: every click is inside its part, told of before it is due, and apart enough to be clicked', async () => {
+  expect([...new Set(PARTS.map(p => p.scene))].sort()).toEqual(['echo', 'guitar', 'punch', 'tennis'])
+  HITS.forEach((hit, i) => {
+    const part = PARTS.find(p => p.scene === hit.scene && p.at <= hit.cue && hit.at <= p.until)
+    expect(part).toBeTruthy()
+    expect(hit.cue).toBeLessThan(hit.at)
+    if (i) expect(hit.at - HITS[i - 1]!.at).toBeGreaterThanOrEqual(250)
+  })
+  expect(END).toBe(60_000)
 })
 
-test('the game floats over the band, sounds the notes played, can be muted and keeps the best score', async ($, on) => {
-  const stored: Record<string, unknown> = { 'best:notes': 12 }
+test('a click in time scores, more when it is on time and in a row; the song ends the game', async () => {
+  // All of it on time: the first nine are worth 100 each, and every ten in a row raise that, up to four times.
+  const all = play(END, 0)
+  expect([all.phase, all.streak, all.marks.length, verdict(all.marks)]).toEqual(['over', HITS.length, HITS.length, 'Superb!'])
+  expect(all.score).toBe(100 * (9 + 10 * 2 + 10 * 3 + (HITS.length - 29) * 4))
+  // Late, but near enough: half.
+  const late = play(HITS[0]!.at + 110, 100)
+  expect([late.marks, late.score]).toEqual([['Good'], 50])
+  // A click with none near loses the streak and nothing else.
+  const at = HITS[3]!.at
+  const four = play(at + 1, 0)
+  expect(four.streak).toBe(4)
+  const stray = click(four, at + 200)
+  expect([stray.streak, stray.marks.length, stray.score]).toEqual([0, 4, four.score])
+
+  // Left alone, every click is missed and it still plays to the end.
+  const alone = step(RUN, END)
+  expect([alone.phase, alone.score, verdict(alone.marks)]).toEqual(['over', 0, 'Try again'])
+  expect(alone.marks.every(m => m === 'Miss')).toBe(true)
+})
+
+test('the game floats over the band, plays the song and the clicks, can be muted and keeps the best score', async ($, on) => {
+  const stored: Record<string, unknown> = { 'best:song': 12 }
   on('store.get', async (_$: unknown, e: { key: string }) => ({ value: stored[e.key] }) as never)
   on('store.set', async (_$: unknown, e: { key: string; value: unknown }) => {
     stored[e.key] = e.value
@@ -49,36 +55,57 @@ test('the game floats over the band, sounds the notes played, can be muted and k
   on('session.cwd', async () => ({ value: 'C:/Dev/Nau' }))
   on('process.run', async () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }) as never)
   on('env.get', async (_$: unknown, e: { name: string }) => ({ value: e.name === 'OS' ? 'Windows_NT' : undefined }) as never)
-  // The player: one process for the game, told each note on a line.
+  // The players: a process for the song and one for the clicks, each told what to play on a line.
   const told: string[] = []
   let opened = 0
-  on('process.open', async () => (opened++, { value: { token: 'player' } }) as never)
+  let closed = 0
+  on('process.open', async () => (opened++, { value: { token: `player${opened}` } }) as never)
+  on('process.read', async () => ({ value: { stream: 'stdout', text: 'song' } }) as never)
   on('process.send', async (_$: unknown, e: { text: string }) => (told.push(e.text), { value: undefined }) as never)
-  on('process.end', async () => ({ value: undefined }) as never)
+  on('process.close', async () => (closed++, { value: undefined }) as never)
   on('session.usage', async () => ({ value: { startedAt: 0, context: {}, rateLimits: [] } }) as never)
   on('session.start', async () => ({ cwd: 'C:/Dev/Nau' }) as never)
+  // Where in the song a game begins: the plugin's clock is the test's, and the game's is the real one.
+  let into = 0
+  on('clock.now', async () => ({ value: Date.now() - into - 40 }) as never)
   await $.session.start({ cwd: 'C:/Dev/Nau', surface: 'desktop', isInteractive: true } as never)
 
   const props = { maxColumns: 20, floatRows: 14, floatColumns: 140, isWorking: false, view: {} } as never
-  const ui = await $.ui.mount({ plugin: 'claudify', surface: 'desktop', component: 'BesidePrompt', props })
-  expect((await ui.findAll({ type: 'Client' })).map(c => c.key)).toEqual(['game'])
-  const line = async () => (await ui.findAll({ type: 'Text', in: 'game' })).map(t => t.text).join(' ')
-  await ui.resize({ columns: 98, rows: 6 })
-  expect(await line()).toBe('')
-  await ui.pointer({ type: 'down', x: 4, y: 4, button: 'left' })
-  await ui.advance(1000)
-  expect(await line()).toContain('HI 000012')
-  // The first note is due 2.2 s into the game.
-  await ui.advance(1200)
-  await ui.pointer({ type: 'down', x: 40, y: 4, button: 'left' })
-  await ui.advance(40)
-  expect(await line()).toContain('Perfect')
-  expect(opened).toBe(1)
-  expect(told).toEqual(['2\n'])
-  // The speaker, at the right, mutes the game and is no click on a note.
-  await ui.pointer({ type: 'down', x: 96, y: 0, button: 'left' })
-  expect(stored.muted).toBe(true)
-  for (let i = 0; i < 40 && !(await line()).includes('The end'); i++) await ui.advance(500)
-  expect(await line()).toContain('The end')
-  expect(stored['best:notes']).toBe(100)
+  const begin = async (ms: number) => {
+    into = ms
+    const ui = await $.ui.mount({ plugin: 'claudify', surface: 'desktop', component: 'BesidePrompt', requestId: `game:${ms}`, props })
+    await ui.resize({ columns: 98, rows: 6 })
+    const line = async () => (await ui.findAll({ type: 'Text', in: 'game' })).map(t => t.text).join(' ')
+    expect(await line()).toBe('')
+    await ui.pointer({ type: 'down', x: 4, y: 4, button: 'left' })
+    await ui.advance(60)
+    return { ui, line }
+  }
+
+  const first = await begin(0)
+  expect(await first.line()).toContain('Get ready')
+  expect(await first.line()).toContain('HI 000012')
+  expect([opened, told]).toEqual([2, ['song\n']])
+  // Each of the games is drawn in its turn.
+  for (const [scene, word] of [['guitar', 'Play!'], ['tennis', 'Return!'], ['echo', 'Listen']] as const)
+    expect(await (await begin(PARTS.find(p => p.scene === scene)!.at + 500)).line()).toContain(word)
+
+  // The song's last click, on time, and then its end two seconds later.
+  const last = await begin(HITS[HITS.length - 1]!.at)
+  await last.ui.pointer({ type: 'down', x: 40, y: 4, button: 'left' })
+  await last.ui.advance(40)
+  expect(await last.line()).toContain('Perfect')
+  expect(told.slice(-2)).toEqual(['song\n', '5\n'])
+  await new Promise<void>(r => (globalThis as unknown as { setTimeout: (f: () => void, ms: number) => void }).setTimeout(r, END - HITS[HITS.length - 1]!.at))
+  await last.ui.advance(40)
+  expect(await last.line()).toContain('Try again')
+  expect(stored['best:song']).toBe(100)
+
+  // The speaker, at the right, mutes the game, its song too, and is no click on the beat.
+  const punch = await begin(PARTS.find(p => p.scene === 'punch')!.at + 500)
+  expect(await punch.line()).toContain('Punch!')
+  const before = closed
+  await punch.ui.pointer({ type: 'down', x: 96, y: 0, button: 'left' })
+  await punch.ui.advance(40)
+  expect([stored.muted, closed - before]).toEqual([true, 2])
 })
