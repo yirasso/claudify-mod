@@ -56,7 +56,7 @@ It chimes when a turn over 30 seconds ends, so you can look away. Click it to tu
 
 ## A game for the wait
 
-The mascot stands on the band with its guitar. Click it and a song starts, with ten small games that take turns along it. Each is played with one click, on the beat:
+The mascot stands on the band with its guitar. Click it and a song starts, with fifteen small games that take turns along it. Each is played with one click, on the beat:
 
 - **Play:** notes come along the strings; click as each one crosses the ring.
 - **Punch:** pots are thrown at the mascot; click as each one arrives.
@@ -65,17 +65,22 @@ The mascot stands on the band with its guitar. Click it and a song starts, with 
 - **Jump:** barrels roll in; click to jump over each one.
 - **Bonk:** moles come up; click to send each one back down.
 - **Snap:** planes fly past; click as each one is in the frame.
-- **Clap:** three clap in a row; click to be the fourth.
+- **Clap:** three clap in a row; click to be the fourth, the one under the arrow.
 - **Flip:** the pancake comes down; click as it lands to toss it again.
 - **Launch:** three lights count down; click on the beat after them.
+- **Pop:** a balloon fills up; click when it reaches the marks.
+- **Catch:** stars fall; click as each one reaches the mascot's hands.
+- **Stamp:** letters come along a belt; click as each one is under the stamp.
+- **Reel:** fish swim by; click as each one is at the hook.
+- **Gulp:** flies come at the frog; click as each one is in reach.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/game-dark.png">
-  <img src="docs/game-light.png" alt="The ten games: guitar, punch, tennis, the bird, barrels to jump, moles to bonk, planes to photograph, four that clap, a pancake to flip and a rocket to launch, each with the best score, the score, the mute button and the cross that closes the game" width="900">
+  <img src="docs/game-light.png" alt="The fifteen games, each with the best score, the score, the mute button and the cross that closes the game" width="900">
 </picture>
 
 - **On time is worth more:** 100 for a *Perfect*, 50 for a *Good*, and up to four times that the more you get in a row.
-- **The song always plays to the end**, whatever you miss, and then says how you did. It lasts under two minutes, and each game comes twice, faster the second time.
+- **The song always plays to the end**, whatever you miss, and then says how you did. It lasts two minutes, and each game comes twice. They are all as hard as each other, and the song makes them harder as it goes: the beat quickens and there is more to click.
 - **Sound:** the speaker on the right mutes the game, and it stays muted until you click it again. Muted, it can still be played by eye.
 - **Closing it:** the cross beside the speaker closes the game at any time, and a best score still counts.
 

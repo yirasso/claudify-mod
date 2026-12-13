@@ -1,11 +1,12 @@
 import type { ClientModule } from 'claude-code'
 import {
-  BALL, BARRELS, BLINK, BONKED, CAMERA, CLAPPERS, CLAW, COLORS, CROSS, DOWN, FLAME, GUITAR, GUITAR_AT, HEAD, IDLE, LOUD, MALLET, MALLET_DOWN,
-  MOLE, MUTED, NOTES, PAN, PANCAKES, PLANE, PLAYING, POT, QUIET, RACKET, RIVAL, ROCKET, SINGING, type Sprite,
+  ARROW, BALL, BARRELS, BLINK, BONKED, CAMERA, CLAPPERS, CLAW, COLORS, CROSS, DOWN, FISH, FLAME, FLIES, FROG, GUITAR, GUITAR_AT, HEAD, IDLE, LETTER,
+  LOUD, MALLET, MOLE, MUTED, NOTES, PAN, PANCAKES, PLANE, PLAYING, POT, QUIET, RACKET, RIVAL, ROCKET, SINGING, STAMPED, STAMPER, STAR,
+  type Sprite,
 } from './art'
-import { BEAT, END, HITS, PARTS, type Hit, type Scene } from './song'
+import { END, HITS, PARTS, type Hit, type Scene } from './song'
 
-// The mini game over the band: one song (song.ts), and ten small games that take turns along it, each played with a click
+// The mini game over the band: one song (song.ts), and fifteen small games that take turns along it, each played with a click
 // on the beat. It draws in a layer over the chat that takes Boxes and Text alone, and no keys, so the pixel art is Boxes.
 // Sizes below are in art pixels, about two on the screen: a character cell is 4 of them by 8.
 
@@ -80,16 +81,20 @@ const timers = new WeakMap<object, { stop: () => void; ms: number }>()
 const starts = new WeakMap<object, number>()
 
 const MASCOT_X = 5
-/** The ring's middle, and how fast the notes come, in art pixels per ms. */
+/** The ring's middle, and how far the notes come in a beat. */
 const RING = 44
-const SPEED = 0.13
+const PER_BEAT = 65
 const digits = (n: number): string => String(n).padStart(6, '0')
 const WORDS: Record<Scene, string> = {
   guitar: 'Play!', punch: 'Punch!', tennis: 'Return!', echo: 'Listen, then repeat!',
   jump: 'Jump!', bonk: 'Bonk!', photo: 'Snap!', clap: 'Clap fourth!', flip: 'Flip!', rocket: 'Three, two, one, launch!',
+  pop: 'Pop it when full!', catch: 'Catch!', stamp: 'Stamp!', fish: 'Reel it in!', gulp: 'Gulp!',
 }
 /** What a click on time sounds like: its note, or a file of sounds/notes. */
-const SOUND: Partial<Record<Scene, string>> = { punch: 'punch', tennis: 'ball', jump: 'jump', bonk: 'bonk', photo: 'snap', clap: 'clap', flip: 'flip', rocket: 'launch' }
+const SOUND: Partial<Record<Scene, string>> = {
+  punch: 'punch', tennis: 'ball', jump: 'jump', bonk: 'bonk', photo: 'snap', clap: 'clap', flip: 'flip', rocket: 'launch',
+  pop: 'pop', catch: 'catch', stamp: 'stamp', fish: 'splash', gulp: 'gulp',
+}
 
 const soundOf = (hit: Hit): string => SOUND[hit.scene] ?? `${hit.pitch}`
 
@@ -168,7 +173,8 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
   const last = g.marks[g.marks.length - 1]
   const said = running && t - g.marked < 450 ? last : undefined
   const acted = running && t - g.clicked < 160
-  const sways = running && !surface.isMotionReduced && t % BEAT < BEAT / 2 ? 1 : 0
+  const { beat } = part
+  const sways = running && !surface.isMotionReduced && Math.abs(t - part.at) % beat < beat / 2 ? 1 : 0
   const top = GROUND - IDLE.h - sways
   const body = said === 'Miss' ? DOWN : said ? PLAYING : g.phase === 'over' ? (verdict(g.marks) === 'Try again' ? DOWN : PLAYING) : g.blink ? BLINK : IDLE
   /** The clicks of this part that the player has been told of, each with what became of it. */
@@ -190,15 +196,13 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
       const color = acted && said && said !== 'Miss' ? (said === 'Perfect' ? COLORS.y! : COLORS.b!) : COLORS.g!
       return (
         <Box>
-          {[0, 1, 2, 3, 4].map(i => (
-            <Box position="absolute" left={(RING + 6) / CELL.x} right={0} top={(18 + i * 6) / CELL.y} height={0.5 / CELL.y} backgroundColor={COLORS.g} />
-          ))}
+          {[0, 1, 2, 3, 4].map(i => block(RING + 6, 18 + i * 6, wide - RING - 6, 1, '#8f8d8766'))}
           {block(RING - 6, 13, 1, 34, color)}
           {block(RING + 5, 13, 1, 34, color)}
           {block(RING - 5, 12, 10, 1, color)}
           {block(RING - 5, 47, 10, 1, color)}
           {HITS.map((hit, i) => {
-            const x = RING + (hit.at - t) * SPEED
+            const x = RING + ((hit.at - t) / beat) * PER_BEAT
             return hit.at >= part.at && hit.at <= part.until && i >= g.marks.length && x < wide && draw(NOTES[hit.pitch]!, x - HEAD.x, 42 - hit.pitch * 3 - HEAD.y, `note:${i}`)
           })}
           {guitarist}
@@ -234,7 +238,7 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
       let at: { x: number; y: number } | null = null
       if (ball) {
         const back = ball.mark && ball.mark !== 'Miss'
-        const until = next && next.at <= part.until ? next.cue : ball.at + BEAT
+        const until = next && next.at <= part.until ? next.cue : ball.at + beat
         const u = back ? Math.max(0, (t - ball.at) / (until - ball.at)) : (t - ball.cue) / (ball.at - ball.cue)
         if (u < 2) at = { x: back ? mine + (theirs - mine) * u : theirs - (theirs - mine) * u, y: 30 - 72 * u * (1 - u) }
       }
@@ -255,9 +259,9 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
     echo: () => {
       const from = middle - 56
       const per = 28
-      // Its four beats, then yours, over and over.
-      const beats = ((t - part.at) / BEAT) % 8
-      const turn = part.at + Math.floor((t - part.at) / BEAT / 8) * 8 * BEAT + 4 * BEAT
+      // Its four beats, then yours.
+      const beats = ((t - part.at) / beat) % 8
+      const turn = part.at + 4 * beat
       const heard = told.filter(hit => hit.at >= turn)
       const sings = heard.some(hit => t - hit.cue < 200)
       return (
@@ -266,7 +270,7 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
           {[0, 1, 2, 3].map(i => block(from + i * per, GROUND - 11, 1, 5, COLORS.g!))}
           {heard.map(hit => {
             const sung = hit.mark && hit.mark !== 'Miss'
-            return draw(NOTES[hit.pitch]!, from + ((hit.at - turn) / BEAT) * per - HEAD.x, (sung ? 24 : 34) - hit.pitch * 2 - HEAD.y, `sung:${hit.i}`)
+            return draw(NOTES[hit.pitch]!, from + ((hit.at - turn) / beat) * per - HEAD.x, (sung ? 24 : 34) - hit.pitch * 2 - HEAD.y, `sung:${hit.i}`)
           })}
           {beats > 3 && block(from + (beats - 4) * per, GROUND - 34, 2, 32, acted ? COLORS.y! : COLORS.b!)}
           {draw(body, from - 44, top, 'body')}
@@ -283,27 +287,29 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
       return (
         <Box>
           {block(x - 60, GROUND - 1, wide - x + 60, 1, COLORS.g!)}
-          {told.filter(hit => t - hit.at < 700).map(({ i, at }) => draw(BARRELS[Math.floor(t / 110) % 2]!, x + 34 + (at - t) * 0.25, GROUND - 10, `barrel:${i}`))}
+          {told.filter(hit => t - hit.at < 700).map(({ i, at }) => draw(BARRELS[Math.floor(t / 110) % 2]!, x + 34 + ((at - t) / beat) * 125, GROUND - 10, `barrel:${i}`))}
           {draw(body, x, GROUND - 1 - IDLE.h - Math.max(up, sways), 'body')}
         </Box>
       )
     },
-    // A mole comes up a beat before its click, each time from the next hole.
+    // A mole comes up a beat before its click, on one side of the mascot and then on the other.
     bonk: () => {
-      const hole = (i: number) => middle - 46 + (i % 3) * 62
-      // Two can be up at once: it stands by the one it just hit, then by the next one due.
-      const x = hole(acted ? g.marks.length - 1 : (told.find(hit => !hit.mark) ?? told[told.length - 1])?.i ?? 0)
+      const hole = (i: number) => middle + (i % 2 ? 24 : -36)
+      // The mallet is over the mole it just hit, then over the next one due.
+      const at = acted ? g.marks.length - 1 : (told.find(hit => !hit.mark) ?? told[told.length - 1])?.i ?? 0
+      const left = hole(at) < middle
       return (
         <Box>
+          {block(middle - 80, GROUND - 1, 160, 1, COLORS.g!)}
           {told.map(({ i, at, cue, mark }) => {
-            if (t - at > 300) return null
-            const hit = mark && mark !== 'Miss'
-            const up = t > at + GOOD ? 1 - (t - at - GOOD) / 160 : Math.min(1, (t - cue) / 110)
-            return hit ? draw(BONKED, hole(i), GROUND - 1 - BONKED.h, `mole:${i}`) : draw(MOLE, hole(i), GROUND - 1 - MOLE.h * up, `mole:${i}`)
+            const gone = t - at
+            if (gone > 400) return null
+            if (mark && mark !== 'Miss') return draw(BONKED, hole(i), GROUND - 1 - BONKED.h, `mole:${i}`)
+            return draw(MOLE, hole(i), GROUND - 1 - MOLE.h * Math.min(1, (t - cue) / 140, gone > GOOD ? 1 - (gone - GOOD) / 200 : 1), `mole:${i}`)
           })}
-          {[0, 1, 2].map(i => block(hole(i) - 4, GROUND - 2, 20, 2, COLORS.n!))}
-          {draw(body, x - 34, top, 'body')}
-          {acted ? draw(MALLET_DOWN, x - 5, GROUND - 14, 'mallet') : draw(MALLET, x - 16, top - 3, 'mallet')}
+          {[0, 1].map(i => block(hole(i) - 4, GROUND - 2, 20, 2, COLORS.n!))}
+          {draw(body, middle - 11, top - 1, 'body')}
+          {acted ? draw(MALLET, hole(at) + 2, GROUND - 16, 'mallet') : draw(MALLET, left ? middle - 18 : middle + 10, top - 5, 'mallet')}
         </Box>
       )
     },
@@ -312,7 +318,7 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
       <Box>
         {told.map(({ i, at, mark }) => {
           const gone = t - at
-          if (!mark || mark === 'Miss') return gone < 1200 && draw(PLANE, middle - 8 - gone * 0.2, 24, `plane:${i}`)
+          if (!mark || mark === 'Miss') return gone < 1200 && draw(PLANE, middle - 8 - (gone / beat) * 100, 24, `plane:${i}`)
           return gone < 320 && (
             <Box key={`picture:${i}`}>
               {block(middle - 14, 17, 28, 23, COLORS.a!)}
@@ -327,7 +333,7 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
         {draw(CAMERA, middle - 45, top + (acted ? 7 : 8), 'camera')}
       </Box>
     ),
-    // Three clap, half a beat apart, and the fourth is the click.
+    // Three clap, one after another, and the fourth, under the arrow, is the click.
     clap: () => {
       const now = told[told.length - 1]
       return (
@@ -335,8 +341,8 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
           {block(middle - 80, GROUND - 1, 156, 1, COLORS.g!)}
           {[...CLAPPERS, body].map((who, i) => {
             const x = middle - 72 + i * 40
-            const since = now ? t - now.cue - (i * BEAT) / 2 : -1
-            const claps = i < 3 ? since >= 0 && since < 170 : acted
+            const since = now ? t - now.cue - (i * (now.at - now.cue)) / 3 : -1
+            const claps = i < 3 ? since >= 0 && since < Math.min(170, beat / 4) : acted
             return (
               <Box key={`clap:${i}`}>
                 {draw(who, x, top - 1 - (claps ? 2 : 0), 'who')}
@@ -345,6 +351,7 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
               </Box>
             )
           })}
+          {draw(ARROW, middle + 56, top - 14 + sways * 2, 'you')}
         </Box>
       )
     },
@@ -354,7 +361,7 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
       const now = told[told.length - 1]
       const past = now && told.find(hit => hit.i === now.i - 1)
       const u = now ? Math.min(1, (t - now.cue) / (now.at - now.cue)) : 1
-      const high = now && now.at - now.cue > BEAT ? 25 : 17
+      const high = now && now.at - now.cue > beat * 1.5 ? 25 : 17
       const fell = [past, now].find(hit => hit?.mark === 'Miss' && t - hit.at < 600)
       const level = GROUND - 12 - (acted ? 3 : 0)
       return (
@@ -368,10 +375,10 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
         </Box>
       )
     },
-    // Three lights, a beat apart, and the click after them launches the rocket.
+    // Three lights, one after another, and the click after them launches the rocket.
     rocket: () => {
       const now = told[told.length - 1]
-      const lit = now && t < now.at + BEAT / 2 ? Math.floor((t - now.cue) / BEAT) + 1 : 0
+      const lit = now && t < now.at + 200 ? Math.floor((t - now.cue) / ((now.at - now.cue) / 3)) + 1 : 0
       const flies = now?.mark && now.mark !== 'Miss'
       const gone = now ? Math.max(0, t - now.at) : 0
       const x = middle + 34
@@ -391,12 +398,102 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
         </Box>
       )
     },
+    // A balloon fills up to the marks, and a click when it gets there pops it.
+    pop: () => {
+      const now = told[told.length - 1]
+      const past = told.find(hit => hit.i === (now?.i ?? 0) - 1)
+      const x = middle + 8
+      const balloon = (r: number, y: number) => [block(x - r, y - r * 0.6, 2 * r, 1.2 * r, COLORS.r!), block(x - r * 0.65, y - r, 1.3 * r, 2 * r, COLORS.r!), block(x - r * 0.5, y - r * 0.6, 2, 2, COLORS.w!)]
+      const burst = [past, now].find(hit => hit?.mark && hit.mark !== 'Miss' && t - hit.at < 180)
+      const away = [past, now].find(hit => hit?.mark === 'Miss' && t - hit.at < 900)
+      return (
+        <Box>
+          {block(middle - 70, GROUND - 1, 140, 1, COLORS.g!)}
+          {now && !now.mark && balloon(2 + 10 * Math.min(1.1, (t - now.cue) / (now.at - now.cue)), 29)}
+          {away && balloon(12, 29 - (t - away.at - GOOD) * 0.08)}
+          {burst && [[-16, -8], [12, -10], [-14, 8], [13, 7], [-2, -15], [-1, 12]].map(([dx, dy]) => block(x + dx!, 29 + dy!, 4, 3, COLORS.r!))}
+          {[[-15, 15], [10, 15], [-15, 43], [10, 43]].map(([dx, y]) => block(x + dx!, y!, 5, 1, acted ? COLORS.y! : COLORS.g!))}
+          {[[-15, 16], [14, 16], [-15, 39], [14, 39]].map(([dx, y]) => block(x + dx!, y!, 1, 4, acted ? COLORS.y! : COLORS.g!))}
+          {draw(body, middle - 44, top - 1, 'body')}
+          {draw(CLAW, middle - (acted ? 10 : 22), top + 9, 'claw')}
+        </Box>
+      )
+    },
+    // Stars fall, and a click as one reaches it catches it.
+    catch: () => (
+      <Box>
+        {block(middle - 60, GROUND - 1, 120, 1, COLORS.g!)}
+        {told.map(({ i, at, mark }) => {
+          const gone = t - at
+          const caught = mark && mark !== 'Miss'
+          if (gone > (caught ? 200 : 400)) return null
+          return draw(STAR, middle - 4, caught ? 20 : 20 + (gone / beat) * 28, `star:${i}`)
+        })}
+        {draw(body, middle - 11, GROUND - 1 - IDLE.h - sways, 'body')}
+        {draw(CLAW, middle - (acted ? 8 : 15), top - (acted ? 6 : 2), 'left')}
+        {draw(CLAW, middle + (acted ? 4 : 11), top - (acted ? 6 : 2), 'right')}
+      </Box>
+    ),
+    // Letters come along the belt, and a click as one is under the stamp stamps it.
+    stamp: () => (
+      <Box>
+        {draw(body, middle + 6, top - 9, 'body')}
+        {block(middle - 130, GROUND - 7, 260, 2, COLORS.g!)}
+        {Array.from({ length: 13 }, (_, i) => block(middle - 128 + i * 20, GROUND - 5, 4, 4, COLORS.g!))}
+        {told.map(({ i, at, mark }) => {
+          const x = middle - 6 + ((at - t) / beat) * 60
+          return x > middle - 130 && draw(mark && mark !== 'Miss' ? STAMPED : LETTER, x, GROUND - 14, `letter:${i}`)
+        })}
+        {draw(STAMPER, middle - 3, GROUND - (acted ? 19 : 29), 'stamper')}
+        {draw(CLAW, middle + 3, GROUND - (acted ? 19 : 29), 'claw')}
+      </Box>
+    ),
+    // Fish swim by, and a click as one is at the hook pulls it out.
+    fish: () => {
+      const caught = told.find(hit => hit.mark && hit.mark !== 'Miss' && t - hit.at < 300)
+      const pulled = caught ? Math.max(0, t - caught.at) * 0.07 : 0
+      return (
+        <Box>
+          {block(middle - 130, 28, 260, 20, '#4a90e255')}
+          {block(middle - 130, 28, 260, 1, COLORS.b!)}
+          {block(middle - 74, 27, 34, 3, COLORS.n!)}
+          {block(middle - 66, 30, 3, 18, COLORS.n!)}
+          {draw(body, middle - 70, 27 - IDLE.h - sways, 'body')}
+          {block(middle - 48, 15 - (acted ? 3 : 0), 49, 1, COLORS.n!)}
+          {block(middle, 16 - (acted ? 3 : 0), 1, 22 - pulled, COLORS.g!)}
+          {told.map(({ i, at, mark }) => {
+            const gone = t - at
+            if (mark && mark !== 'Miss') return gone < 300 && draw(FISH, middle - 1, 36 - Math.max(0, gone) * 0.07, `fish:${i}`)
+            const x = middle - 1 - (gone / beat) * 62
+            return x > middle - 130 && draw(FISH, x, 36, `fish:${i}`)
+          })}
+        </Box>
+      )
+    },
+    // Flies come at the frog, and a click as one is in reach eats it.
+    gulp: () => {
+      const mouth = middle - 22
+      return (
+        <Box>
+          {block(middle - 80, GROUND - 1, 160, 1, COLORS.g!)}
+          {draw(body, middle - 68, top - 1, 'body')}
+          {acted && block(mouth, GROUND - 8, 24, 2, COLORS.r!)}
+          {draw(FROG, middle - 38, GROUND - 1 - FROG.h, 'frog')}
+          {told.map(({ i, at, mark }) => {
+            const gone = t - at
+            if (gone > (mark && mark !== 'Miss' ? 60 : 700)) return null
+            // Missed, it goes on over the frog.
+            return draw(FLIES[Math.floor(t / 50) % 2]!, middle - (gone / beat) * 60, GROUND - 11 + 3 * Math.sin((gone / beat) * 2 * Math.PI) - Math.max(0, gone) * 0.06, `fly:${i}`)
+          })}
+        </Box>
+      )
+    },
   }
 
   // A new game says what to do in a word, over its first two beats.
-  const word = g.phase === 'wait' || (running && t < PARTS[0]!.at) ? 'Get ready' : running && t - part.at < 2 * BEAT ? WORDS[part.scene] : null
+  const word = g.phase === 'wait' || (running && t < PARTS[0]!.at) ? 'Get ready' : running && t - part.at < 2 * beat ? WORDS[part.scene] : null
   return (
-    <Box width="100%" height={ROWS} overflow="hidden" backgroundColor="clawd_background">
+    <Box width="100%" height={ROWS} overflow="hidden" backgroundColor="userMessageBackground">
       {running ? scenes[part.scene]() : guitarist}
       {said && (
         <Box position="absolute" top={0} left={1}>
@@ -412,7 +509,7 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
       {draw(CROSS, wide - 11, 1, 'close')}
       {(word || g.phase === 'over') && (
         <Box position="absolute" top={word ? 0 : 3} left={0} right={0} justifyContent="center">
-          <Box backgroundColor="clawd_background" paddingX={1}>
+          <Box backgroundColor="userMessageBackground" paddingX={1}>
             <Text bold>{word ?? verdict(g.marks)}</Text>
             {!word && <Text dimColor>{'  click to play again'}</Text>}
           </Box>

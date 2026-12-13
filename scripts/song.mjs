@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { BEAT, END, HITS, PARTS } from '../hooks/song.ts'
+import { END, HITS, PARTS } from '../hooks/song.ts'
 
 const RATE = 22050
 const SOUNDS = join(import.meta.dirname, '..', 'sounds')
@@ -50,19 +50,19 @@ const SCALE = [72, 74, 76, 79, 81, 84, 86, 88]
 const bird = (o, at, pitch) => add(o, at, 0.22, 0.2, 9, t => midi(SCALE[pitch]) * (1 + 0.02 * Math.sin(TAU * 18 * t)), p => Math.sin(p) + Math.sin(2 * p) / 4)
 
 /** The band behind each game, and the games with a run of high notes over it. */
-const STYLE = { guitar: 'pop', punch: 'march', tennis: 'bounce', echo: 'still', jump: 'bounce', bonk: 'march', photo: 'pop', clap: 'still', flip: 'bounce', rocket: 'still' }
-const RUNS = new Set(['photo', 'flip', 'rocket'])
+const STYLE = { guitar: 'pop', punch: 'march', tennis: 'bounce', echo: 'still', jump: 'bounce', bonk: 'march', photo: 'pop', clap: 'still', flip: 'bounce', rocket: 'still', pop: 'pop', catch: 'pop', stamp: 'march', fish: 'bounce', gulp: 'bounce' }
+const RUNS = new Set(['photo', 'flip', 'rocket', 'catch', 'pop'])
 /** C, G, A minor, F: a bar of four beats each. */
 const BARS = [[36, [60, 64, 67]], [43, [59, 62, 67]], [45, [60, 64, 69]], [41, [60, 65, 69]]]
 
 const song = new Float32Array(Math.round((END / 1000) * RATE))
-for (let beat = 0; beat < 4; beat++) stick(song, beat * BEAT)
-for (const { scene, at, until } of PARTS) {
+for (let beat = 0; beat < 4; beat++) stick(song, (beat * PARTS[0].at) / 4)
+for (const [n, { scene, at, until, beat: BEAT }] of PARTS.entries()) {
   crash(song, at)
-  for (let beat = 0; at + beat * BEAT < until; beat++) {
+  for (let beat = 0; at + beat * BEAT < until - 1; beat++) {
     const t = at + beat * BEAT
     const half = t + BEAT / 2
-    const [root, notes] = BARS[(t / BEAT / 4 - 1) % 4 | 0]
+    const [root, notes] = BARS[(n * 2 + Math.floor(beat / 4)) % 4]
     const bar = beat % 4
     const style = STYLE[scene]
     if (RUNS.has(scene)) [t, half].forEach((when, i) => add(song, when, 0.2, 0.06, 12, () => midi(notes[(beat * 2 + i) % 3] + 24), sine))
@@ -99,10 +99,16 @@ for (const { scene, at, cue, pitch } of HITS) {
   else if (scene === 'echo') bird(song, cue, pitch)
   else if (scene === 'jump') pock(song, cue, 0.25, 240)
   else if (scene === 'bonk') pop(song, cue, 0.22)
-  else if (scene === 'photo') whoosh(song, at - BEAT)
-  else if (scene === 'clap') [0, 1, 2].forEach(i => clap(song, cue + (i * BEAT) / 2, 0.22))
+  else if (scene === 'photo') whoosh(song, (at + cue) / 2)
+  else if (scene === 'clap') [0, 1, 2].forEach(i => clap(song, cue + (i * (at - cue)) / 3, 0.22))
   else if (scene === 'flip') slide(song, cue, at - cue)
-  else if (scene === 'rocket') [0, 1, 2].forEach(i => beep(song, cue + i * BEAT, 660))
+  else if (scene === 'rocket') [0, 1, 2].forEach(i => beep(song, cue + (i * (at - cue)) / 3, 660))
+  // The balloon's note goes up as it fills, the star's comes down as it falls.
+  else if (scene === 'pop') add(song, cue, (at - cue) / 1000, 0.08, 0, t => 260 + (500 * t * 1000) / (at - cue), sine)
+  else if (scene === 'catch') add(song, (at + cue) / 2, (at - cue) / 2000, 0.07, 0, t => 1900 - (1600 * t * 1000) / (at - cue), sine)
+  else if (scene === 'stamp') pock(song, cue, 0.2, 360)
+  else if (scene === 'fish') [0, 70].forEach((ms, i) => add(song, cue + ms, 0.07, 0.16, 20, t => 380 + i * 160 + 2500 * t, sine))
+  else if (scene === 'gulp') add(song, (at + cue) / 2, (at - cue) / 2200, 0.06, 0, t => 210 + 14 * Math.sin(TAU * 11 * t), reed)
 }
 const last = PARTS.at(-1).until
 kick(song, last); crash(song, last, 0.2); bass(song, last, 36, 1800); chord(song, last, [60, 64, 67, 72], 1800, 0.07)
@@ -116,6 +122,11 @@ const CLICKS = {
   snap: [0.16, o => { add(o, 0, 0.05, 0.8, 70, none, hiss()); add(o, 80, 0.07, 0.6, 60, none, hiss()) }],
   clap: [0.18, o => clap(o, 0, 0.9)],
   flip: [0.14, o => { add(o, 0, 0.14, 0.4, 22, () => 980, sine); add(o, 0, 0.1, 0.4, 35, none, hiss()) }],
+  pop: [0.12, o => { add(o, 0, 0.04, 0.9, 60, none, hiss()); add(o, 0, 0.12, 0.5, 30, t => 900 - 5000 * t, sine) }],
+  catch: [0.4, o => [1047, 1568].forEach((f, i) => add(o, i * 50, 0.3, 0.35, 9, () => f, sine))],
+  stamp: [0.16, o => { add(o, 0, 0.16, 0.8, 22, t => 90 + 120 * Math.exp(-t * 60), sine); add(o, 0, 0.04, 0.5, 70, none, hiss()) }],
+  splash: [0.35, o => { add(o, 0, 0.35, 0.5, 10, none, hiss()); add(o, 0, 0.2, 0.4, 10, t => 300 + 2600 * t, sine) }],
+  gulp: [0.2, o => add(o, 0, 0.2, 0.7, 9, t => 420 - 1500 * t + 5000 * t * t, sine)],
   launch: [0.9, o => { add(o, 0, 0.9, 0.7, 3, none, hiss()); add(o, 0, 0.9, 0.3, 3, t => 180 + 700 * t, sine) }],
 }
 

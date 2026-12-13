@@ -3,7 +3,7 @@
 export const COLORS: Record<string, string> = {
   c: '#D97757', l: '#EC9C7F', s: '#B8593C', p: '#F4A79B', k: '#2A1C18', w: '#FFFFFF',
   r: '#E0544A', g: '#8f8d87', b: '#4a90e2', t: '#3F6DB5', n: '#8A5A33', y: '#F0B93A', u: '#8AB8F0', o: '#E8804A',
-  e: '#5DAA68', f: '#8CCB94', d: '#3E7F49', j: '#F7D37E', z: '#C08F1F', m: '#E9C48A', a: '#C4C2BB',
+  e: '#5DAA68', f: '#8CCB94', d: '#3E7F49', j: '#F7D37E', z: '#C08F1F', m: '#E9C48A', a: '#C4C2BB', v: '#9B72D0',
 }
 type Rect = { x: number; y: number; w: number; h: number; color: string }
 export type Sprite = { w: number; h: number; rects: Rect[] }
@@ -84,11 +84,21 @@ export const BARRELS = [
 export const MOLE = sprite(['...nnnnnn...', '..nnnnnnnn..', '.nnnnnnnnnn.', '.nnkknnkknn.', '.nnkwnnkwnn.', '.nnnnppnnnn.', '.nnmmkkmmnn.', '.nnmwwwwmnn.', '.nnmmmmmmnn.', '.nnnnnnnnnn.', '.nnnnnnnnnn.', '.nnnnnnnnnn.'])
 export const BONKED = sprite(['..y...y...y.', '.yyy.yyy.yyy', '............', '.nnnnnnnnnn.', 'nnkknnnnkknn', 'nnnnnkknnnnn'])
 export const MALLET = sprite(['rrrrrrrr', 'rwrrrrwr', 'rrrrrrrr', 'rrrrrrrr', '...nn...', '...nn...', '...nn...', '...nn...', '...nn...'])
-export const MALLET_DOWN = sprite(['.....rrrr', '.....rwwr', 'nnnnnrrrr', 'nnnnnrrrr', '.....rrrr', '.....rwwr', '.....rrrr'])
 export const PLANE = sprite(['............rr..', '............rrr.', '...uuuu....rrrr.', '.rrrrrrrrrrrrrr.', 'wrrrrrrrrrrrrr..', '.rrrrwwwwwrrr...', '....wwwww.......'])
 export const CAMERA = sprite(['..kkk....', 'ggggggggg', 'gggkkkgrg', 'ggkuwukgg', 'ggkuuukgg', 'gggkkkggg', 'ggggggggg'])
 export const PAN = sprite(['gggggggggggggg.......', '.ggggggggggggnnnnnnnn'])
 /** In the air: one side up, then the other. */
 export const PANCAKES = [sprite(['.mmmmmmmmmm.', 'oooooooooooo', '.nnnnnnnnnn.']), sprite(['.nnnnnnnnnn.', 'oooooooooooo', '.mmmmmmmmmm.'])]
 export const ROCKET = sprite(['....r....', '...rrr...', '..aaaaa..', '..aaaaa..', '.aauuuaa.', '.aaubuaa.', '.aauuuaa.', '.aaaaaaa.', '.aaaaaaa.', '.aaaaaaa.', '.aaaaaaa.', 'rraaaaarr', 'rraaaaarr', 'rrgggggrr', 'r.......r'])
+/** Over the one that is the player. */
+export const ARROW = sprite(['..rrr..', '..rrr..', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'])
+export const STAR = sprite(['...y...', '...y...', 'yyyyyyy', '.yywyy.', '..yyy..', '.yy.yy.', '.y...y.'])
+export const LETTER = sprite(['aaaaaaaaaaaa', 'agaaaaaaaaga', 'aagaaaaaagaa', 'aaagaaaagaaa', 'aaaaggggaaaa', 'aaaaaaaaaaaa', 'aaaaaaaaaaaa'])
+export const STAMPED = sprite(['aaaaaaaaaaaa', 'agaarrrraaga', 'aagrraarraaa', 'aaaraaaaraaa', 'aaarraarraaa', 'aaaarrrraaaa', 'aaaaaaaaaaaa'])
+export const STAMPER = sprite(['..nnn..', '..nnn..', '...n...', '...n...', '.nnnnn.', 'rrrrrrr'])
+export const FISH = sprite(['...ooooo...o', '..ooooooo.oo', '.okoooooooo.', 'oooooooooooo', '..ooooooo.oo', '...ooooo...o'])
+export const FROG = sprite([
+  '..eee....eee....', '.ewwke..ewwke...', '.ewwke..ewwke...', 'eeeeeeeeeeeeee..', 'eeeeeeeeeeeeeee.', 'kkkkkkkkkkkkeeee', 'fffffffffffeeeee', '.ffffffffffeeeee', '..ffffffffeeeeed', '.eee.eeeeeeeeddd', 'eeeee.eeee.ddddd',
+].map(line => [...line.padEnd(16, '.')].reverse().join('')))
+export const FLIES = [sprite(['uu...uu', '.uu.uu.', '..vvv..', '.vvvvv.', 'wkvvvvv', '.vvvvv.']), sprite(['.......', 'uuu.uuu', '..vvv..', '.vvvvv.', 'wkvvvvv', '.vvvvv.'])]
 export const FLAME = sprite(['.yyyyy.', '.ywwwy.', '.oyyyo.', '..ooo..', '...r...'])
