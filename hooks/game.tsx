@@ -187,7 +187,8 @@ const Play: ClientModule<{ best: number; muted: boolean; startedAt: number }, Ga
       {draw(CLAW, MASCOT_X + GUITAR_AT.x + 5, top + GUITAR_AT.y + (acted ? 8 : 4), 'claw')}
     </Box>
   )
-  if (g.phase === 'idle') return <Box width="100%" height={ROWS}>{guitarist}</Box>
+  // With no game open it is the mascot alone: the guitar comes with the game.
+  if (g.phase === 'idle') return <Box width="100%" height={ROWS}>{draw(body, MASCOT_X, top, 'body')}</Box>
 
   // Each game, drawn from the song's time alone.
   const scenes: Record<Scene, () => ReturnType<typeof draw>> = {

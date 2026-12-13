@@ -56,7 +56,7 @@ It chimes when a turn over 30 seconds ends, so you can look away. Click it to tu
 
 ## A game for the wait
 
-The mascot stands on the band with its guitar. Click it and a song starts, with fifteen small games that take turns along it. Each is played with one click, on the beat:
+The mascot stands on the band. Click it and a song starts, with fifteen small games that take turns along it. Each is played with one click, on the beat:
 
 - **Play:** notes come along the strings; click as each one crosses the ring.
 - **Punch:** pots are thrown at the mascot; click as each one arrives.
