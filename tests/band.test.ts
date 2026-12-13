@@ -197,3 +197,28 @@ test("Claudify's row is above the other mods', whatever order they loaded in", a
     await $.ui.mount({ plugin: 'claudify', surface: 'desktop', component: 'AbovePromptList', requestId: `list:${i}`, props: { rows: plugins.map(row), hasSurvey: false, isWorking: false } as never })
   expect(seen).toEqual([['claudify', 'ponytail', 'other'], ['claudify', 'ponytail', 'other'], ['ponytail', 'other']])
 })
+
+test("a session with no reading yet shows the account's last limits, then its own", async ($, on) => {
+  const stored: Record<string, unknown> = { limits: [{ kind: 'five_hour', percentUsed: 51 }, { kind: 'seven_day', percentUsed: 7 }] }
+  on('store.get', async (_$: unknown, e: { key: string }) => ({ value: stored[e.key] }) as never)
+  on('store.set', async (_$: unknown, e: { key: string; value: unknown }) => ((stored[e.key] = e.value), { value: undefined }) as never)
+  on('fs.read', async () => ({ deny: 'ENOENT' }) as never)
+  on('fs.list', async () => ({ value: [] }) as never)
+  on('settings.read', async () => ({ value: {} }) as never)
+  on('session.cwd', async () => ({ value: 'C:/Dev/Nau' }))
+  on('process.run', async () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }) as never)
+  on('session.usage', async () => ({ value: { startedAt: 0, context: {}, rateLimits: [] } }) as never)
+  on('session.start', async () => ({ cwd: 'C:/Dev/Nau' }) as never)
+  on('session.measure', async () => ({ changed: ['cost'] }) as never)
+  await $.session.start({ cwd: 'C:/Dev/Nau', surface: 'desktop', isInteractive: true } as never)
+  const ui = await $.ui.mount({ plugin: 'claudify', surface: 'desktop', component: 'AbovePrompt', props: { hasSurvey: false, isWorking: false } as never })
+  const texts = async () => (await ui.findAll({ type: 'Text' })).map(t => t.text)
+  expect(await texts()).toContain('51%')
+  // Not this session's reading, so it says nothing of what the session used.
+  expect(await texts()).not.toContain('Session')
+
+  await $.session.measure({ context: {}, rateLimits: [{ kind: 'five_hour', percentUsed: 60 }, { kind: 'seven_day', percentUsed: 8 }], changed: ['cost'] } as never)
+  expect(await texts()).toContain('60%')
+  expect(await texts()).toContain('Session')
+  expect(stored.limits).toEqual([{ kind: 'five_hour', percentUsed: 60 }, { kind: 'seven_day', percentUsed: 8 }])
+})

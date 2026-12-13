@@ -311,9 +311,11 @@ async function fetchRemote($: EngineInterface): Promise<void> {
   await readProject($)
 }
 
-/** Keeps the rate-limit windows the band draws. */
+/** Keeps the rate-limit windows the band draws, also for the next session to show until its own first reading. */
 async function setLimits($: EngineInterface, rateLimits: readonly UsageLimit[]): Promise<void> {
-  await update($, limits, () => rateLimits.map(l => ({ kind: l.kind, percentUsed: l.percentUsed, ...(l.resetsAt ? { resetsAt: l.resetsAt } : {}) })))
+  const windows = rateLimits.map(l => ({ kind: l.kind, percentUsed: l.percentUsed, ...(l.resetsAt ? { resetsAt: l.resetsAt } : {}) }))
+  await update($, limits, () => windows)
+  await $.store.set('limits', windows).catch(() => undefined)
   // The weekly reading this session started from: taken on the first reading, and again when the week resets.
   const week = rateLimits.find(l => l.kind === 'seven_day')
   if (week) await update($, weekStart, base => (!base || week.percentUsed < base.percentUsed || Date.parse(week.resetsAt ?? '') - Date.parse(base.resetsAt ?? '') > 3_600_000 ? { kind: week.kind, percentUsed: week.percentUsed, ...(week.resetsAt ? { resetsAt: week.resetsAt } : {}) } : base))
@@ -504,7 +506,12 @@ export const register: Register = on => {
     if (typeof isMuted === 'boolean') await update($, muted, () => isMuted)
     await readProject($)
     const usage = await $.session.usage().catch(() => null)
-    if (usage) await setLimits($, usage.rateLimits)
+    if (usage?.rateLimits.length) await setLimits($, usage.rateLimits)
+    else {
+      // A session just opened or resumed has no reading before its first response: the account's last one, from any session.
+      const last = (await $.store.get('limits').catch(() => undefined)) as UsageLimit[] | undefined
+      if (last) await update($, limits, now => (now.length ? now : last))
+    }
     const isOff = (await $.store.get(await offKey($)).catch(() => undefined)) === true
     await update($, off, () => isOff)
     await $.command.register({ name: 'claudify', description: 'Turn Claudify on for this project, or off with /claudify off' }).catch(() => undefined)
@@ -591,7 +598,8 @@ export const register: Register = on => {
 
   // The meters follow the windows as the engine measures them.
   on('session.measure', async ($, e, next) => {
-    if (e.changed.includes('rateLimits')) await setLimits($, e.rateLimits)
+    // `changed` compares with the last measure any plugin saw, so after a reload it can leave out a reading this one lacks.
+    if (e.rateLimits.length || e.changed.includes('rateLimits')) await setLimits($, e.rateLimits)
     return next(e)
   })
 
